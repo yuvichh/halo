@@ -49,7 +49,7 @@ def mine_smpo_pairs(
     prompts_dir: Path,
     out_dir: Path,
     k_samples: int = 4,
-    batch_size: int = 8,
+    batch_size: int = 24,
     temperature: float = 0.7,
     min_reward_gap: float = 0.08,
     max_prompts: int | None = None,
@@ -147,7 +147,7 @@ def main() -> None:
     parser.add_argument("--prompts_dir", type=Path, required=True)
     parser.add_argument("--out_dir", type=Path, required=True)
     parser.add_argument("--k_samples", type=int, default=4)
-    parser.add_argument("--batch_size", type=int, default=8)
+    parser.add_argument("--batch_size", type=int, default=24)
     parser.add_argument("--temperature", type=float, default=0.7)
     parser.add_argument("--max_prompts", type=int, default=None)
     args = parser.parse_args()

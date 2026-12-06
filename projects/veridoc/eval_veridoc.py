@@ -108,6 +108,7 @@ def generate_batch(
     gen_kwargs: dict[str, Any] = {
         "max_new_tokens": max_new_tokens,
         "do_sample": do_sample,
+        "use_cache": True,
         "pad_token_id": processor.tokenizer.pad_token_id,
     }
     if do_sample:
@@ -262,6 +263,11 @@ def evaluate_seed_paired(
             pass1_raws.append(txt)
             pass1_toks.append(ntok)
             pass1_lats.append(dt)
+        print(
+            f"  [seed={seed} pass1 {min(start + batch_size, n)}/{n}] "
+            f"batch_dt={outs[0][2] * len(chunk):.1f}s avg_tok={sum(o[1] for o in outs)/len(outs):.0f}",
+            flush=True,
+        )
 
     # Score Pass-1 and identify items needing Tier-2 deterministic repair
     p1_records: list[dict[str, Any]] = []
@@ -299,6 +305,7 @@ def evaluate_seed_paired(
         return pass1_report, None
 
     # Run batched Tier-2 repair ONLY on failed items
+    print(f"  [seed={seed} repair] running on {len(repair_indices)}/{n} failed items ...", flush=True)
     repaired_outputs: dict[int, tuple[str, int, float]] = {}
     for start in range(0, len(repair_indices), batch_size):
         sub_idx = repair_indices[start : start + batch_size]
@@ -315,6 +322,11 @@ def evaluate_seed_paired(
         )
         for idx, out in zip(sub_idx, outs):
             repaired_outputs[idx] = out
+        print(
+            f"  [seed={seed} repair {min(start + batch_size, len(repair_indices))}/{len(repair_indices)}] "
+            f"batch_dt={outs[0][2] * len(sub_idx):.1f}s",
+            flush=True,
+        )
 
     rep_records: list[dict[str, Any]] = []
     rep_by_src: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -378,7 +390,7 @@ def main() -> None:
     parser.add_argument("--eval_config", type=str, default=None, help="Optional HF dataset config name")
     parser.add_argument("--eval_split", type=str, default="test")
     parser.add_argument("--seeds", type=str, default="42,43,44")
-    parser.add_argument("--batch_size", type=int, default=8)
+    parser.add_argument("--batch_size", type=int, default=24)
     parser.add_argument("--temperature", type=float, default=0.2)
     parser.add_argument("--max_new_tokens", type=int, default=768)
     parser.add_argument("--max_samples", type=int, default=None)
