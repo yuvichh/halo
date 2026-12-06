@@ -24,7 +24,8 @@ from pathlib import Path
 
 import modal
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+_HERE = Path(__file__).resolve()
+REPO_ROOT = _HERE.parents[2] if len(_HERE.parents) > 2 else Path("/workspace")
 APP_NAME = "veridoc-gemma4-halo"
 VOLUME_NAME = "veridoc-halo-runs"
 

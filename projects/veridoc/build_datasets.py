@@ -33,18 +33,18 @@ from projects.veridoc.schema import (
 from projects.veridoc.synth_gen import corrupt_extraction, generate_synthetic_sample
 
 
-def _resize_image(img: Image.Image, max_side: int = 1024) -> Image.Image:
+def _resize_image(img: Image.Image, max_side: int = 896) -> Image.Image:
     rgb = img.convert("RGB")
     w, h = rgb.size
     if max(w, h) <= max_side:
         return rgb
     scale = max_side / float(max(w, h))
-    return rgb.resize((max(1, int(w * scale)), max(1, int(h * scale))), Image.Resampling.LANCZOS)
+    return rgb.resize((max(1, int(w * scale)), max(1, int(h * scale))), Image.Resampling.BILINEAR)
 
 
 def _image_to_png_bytes(img: Image.Image) -> dict[str, Any]:
     buf = io.BytesIO()
-    img.save(buf, format="PNG")
+    img.save(buf, format="JPEG", quality=92)
     return {"bytes": buf.getvalue(), "path": None}
 
 
@@ -193,6 +193,7 @@ def build_all_datasets(
     # ------------------------------------------------------------------
     # 2. Synthetic SFT train (seeds 10000..10000+synth_train_n)
     # ------------------------------------------------------------------
+    print(f"[synth] generating {synth_train_n} train + {synth_repair_n} repair + {synth_smpo_n} smpo + {synth_eval_n} eval...", flush=True)
     doc_types = ("invoice", "table", "receipt", "form")
     for i in range(synth_train_n):
         dt = doc_types[i % len(doc_types)]
@@ -251,6 +252,10 @@ def build_all_datasets(
             _make_eval_row(sample.sample_id, f"synth_{dt}", dt, diff, sample.image, sample.extraction)
         )
 
+    print(
+        f"[save] converting to Arrow: sft={len(sft_rows)} smpo_prompts={len(smpo_prompt_rows)} eval={len(eval_rows)}",
+        flush=True,
+    )
     # Shuffle SFT train deterministically and save splits
     sft_ds = Dataset.from_list(sft_rows, features=SFT_FEATURES).shuffle(seed=42)
     smpo_prompts_ds = Dataset.from_list(smpo_prompt_rows, features=EVAL_FEATURES)
@@ -276,7 +281,7 @@ def build_all_datasets(
         "eval_suite_rows": len(eval_ds),
     }
     (out_dir / "manifest.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print("[build_datasets] complete:", json.dumps(summary))
+    print("[build_datasets] complete:", json.dumps(summary), flush=True)
     return summary
 
 

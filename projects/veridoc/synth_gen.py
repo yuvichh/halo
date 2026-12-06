@@ -193,6 +193,10 @@ def _money(val: float | Decimal) -> float:
     return float(Decimal(str(val)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
+from functools import lru_cache
+
+
+@lru_cache(maxsize=64)
 def _load_font(size: int, mono: bool = False, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     candidates = (
         [
