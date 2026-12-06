@@ -100,7 +100,7 @@ def generate_batch(
             )
         )
 
-    inputs = processor(text=texts, images=images, padding=True, return_tensors="pt").to(model.device)
+    inputs = processor(text=texts, images=[[img] for img in images], padding=True, return_tensors="pt").to(model.device)
     prompt_len = inputs["input_ids"].shape[1]
 
     t0 = time.perf_counter()
