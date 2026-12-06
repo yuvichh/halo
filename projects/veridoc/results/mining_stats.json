@@ -1,0 +1,7 @@
+{
+  "prompts_seen": 493,
+  "pairs_onpolicy_both": 10,
+  "pairs_gold_chosen_onpolicy_rejected": 54,
+  "skipped_all_perfect": 429,
+  "total_pairs": 64
+}

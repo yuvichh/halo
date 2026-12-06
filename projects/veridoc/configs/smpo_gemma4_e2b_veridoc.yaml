@@ -14,7 +14,7 @@ test_size: 0.05
 beta: 1.0
 target_margin: 0.35
 initial_margin: 0.15
-chosen_sft_ratio: 0.80
+chosen_sft_ratio: 0.85
 loss_type: smooth_lower_bound
 
 # --- Sequence Lengths ---
@@ -24,14 +24,14 @@ max_prompt_length: 1536
 # --- Training ---
 per_device_train_batch_size: 1
 per_device_eval_batch_size: 1
-gradient_accumulation_steps: 8
-num_train_epochs: 2.0
+gradient_accumulation_steps: 4
+num_train_epochs: 3.0
 gradient_checkpointing: true
 gradient_checkpointing_kwargs:
   use_reentrant: false
-learning_rate: 5.0e-05
+learning_rate: 3.0e-05
 lr_scheduler_type: cosine
-warmup_steps: 10
+warmup_steps: 5
 seed: 42
 
 # --- PEFT ---
@@ -44,14 +44,14 @@ lora_target_modules: all-linear
 # --- Output ---
 output_dir: /mnt/halo/checkpoints/veridoc-gemma4-e2b-smpo
 eval_strategy: steps
-eval_steps: 25
+eval_steps: 15
 save_strategy: steps
-save_steps: 50
+save_steps: 15
 save_total_limit: 2
 save_only_model: true
 
 # --- Logging & Data ---
-logging_steps: 5
+logging_steps: 3
 logging_first_step: true
 report_to: none
 dataloader_num_workers: 2
