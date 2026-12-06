@@ -84,21 +84,30 @@ def _run_cmd(cmd: list[str]) -> None:
     timeout=30 * 60,
 )
 def build_data(
+    out_dir: str = "/mnt/halo/veridoc_data",
     synth_train_n: int = 1600,
     synth_repair_n: int = 480,
     synth_smpo_n: int = 360,
     synth_eval_n: int = 160,
+    real_cord_repeat: int = 1,
+    real_invoice_repeat: int = 1,
+    docvqa_replay_n: int = 0,
+    aokvqa_replay_n: int = 0,
 ) -> dict:
     _ensure_dirs()
     from projects.veridoc.build_datasets import build_all_datasets
 
     summary = build_all_datasets(
-        out_dir=Path("/mnt/halo/veridoc_data"),
+        out_dir=Path(out_dir),
         synth_train_n=synth_train_n,
         synth_repair_n=synth_repair_n,
         synth_smpo_n=synth_smpo_n,
         synth_eval_n=synth_eval_n,
         include_real=True,
+        real_cord_repeat=real_cord_repeat,
+        real_invoice_repeat=real_invoice_repeat,
+        docvqa_replay_n=docvqa_replay_n,
+        aokvqa_replay_n=aokvqa_replay_n,
     )
     volume.commit()
     return summary
@@ -137,6 +146,7 @@ def smoke_sft() -> str:
     timeout=3 * 3600,
 )
 def train_sft(
+    dataset: str = "/mnt/halo/veridoc_data/parquet/sft_train.parquet",
     num_train_epochs: float = 2.0,
     learning_rate: float = 1e-4,
     max_steps: int = -1,
@@ -148,6 +158,7 @@ def train_sft(
         "python",
         "scripts/training/sft.py",
         "projects/veridoc/configs/sft_gemma4_e2b_veridoc.yaml",
+        f"--dataset={dataset}",
         f"--num_train_epochs={num_train_epochs}",
         f"--learning_rate={learning_rate}",
         f"--output_dir={output_dir}",
@@ -194,8 +205,11 @@ def merge_adapter(
 def mine_smpo(
     model_id: str = "google/gemma-4-E2B-it",
     adapter_path: str = "/mnt/halo/checkpoints/veridoc-gemma4-e2b-sft",
+    prompts_dir: str = "/mnt/halo/veridoc_data/smpo_prompts",
+    out_dir: str = "/mnt/halo/veridoc_smpo",
     k_samples: int = 4,
     max_prompts: int = 300,
+    invariant_negatives: int = 80,
 ) -> dict:
     """Stage 2a: Sample on-policy extractions & mine deterministic-verifier SMPO preference pairs."""
     _ensure_dirs()
@@ -204,10 +218,11 @@ def mine_smpo(
     stats = mine_smpo_pairs(
         model_id=model_id,
         adapter_path=adapter_path or None,
-        prompts_dir=Path("/mnt/halo/veridoc_data/smpo_prompts"),
-        out_dir=Path("/mnt/halo/veridoc_smpo"),
+        prompts_dir=Path(prompts_dir),
+        out_dir=Path(out_dir),
         k_samples=k_samples,
         max_prompts=max_prompts,
+        invariant_negatives=invariant_negatives,
     )
     volume.commit()
     return stats
@@ -221,8 +236,11 @@ def mine_smpo(
 )
 def train_smpo(
     model_name_or_path: str = "/mnt/halo/checkpoints/veridoc-gemma4-e2b-sft-merged",
-    num_train_epochs: float = 2.0,
-    learning_rate: float = 5e-5,
+    dataset: str = "/mnt/halo/veridoc_smpo/smpo_train.parquet",
+    num_train_epochs: float = 3.0,
+    learning_rate: float = 3e-5,
+    beta: float = 1.0,
+    chosen_sft_ratio: float = 0.85,
     output_dir: str = "/mnt/halo/checkpoints/veridoc-gemma4-e2b-smpo",
 ) -> str:
     """Stage 2b: Verifier-Guided Halo VLM SMPO."""
@@ -233,8 +251,11 @@ def train_smpo(
             "scripts/training/preference/smpo.py",
             "projects/veridoc/configs/smpo_gemma4_e2b_veridoc.yaml",
             f"--model_name_or_path={model_name_or_path}",
+            f"--dataset={dataset}",
             f"--num_train_epochs={num_train_epochs}",
             f"--learning_rate={learning_rate}",
+            f"--beta={beta}",
+            f"--chosen_sft_ratio={chosen_sft_ratio}",
             f"--output_dir={output_dir}",
             "--report_to=none",
         ]

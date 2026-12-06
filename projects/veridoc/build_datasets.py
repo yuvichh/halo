@@ -131,6 +131,56 @@ def _collect_real_split(
     return kept
 
 
+def _collect_general_vqa_replay(docvqa_n: int, aokvqa_n: int) -> list[dict[str, Any]]:
+    """Collect general non-JSON VQA replay rows from train splits disjoint from ChartQA@test."""
+    rows: list[dict[str, Any]] = []
+    if docvqa_n > 0:
+        ds = load_dataset("nielsr/docvqa_1200_examples", split="train")
+        templates = [
+            "Answer the question about this document concisely.\nQuestion: {q}",
+            "Read the document image and give only the short answer.\nQuestion: {q}",
+            "Question: {q}\nRespond concisely with the exact answer from the document.",
+        ]
+        count = 0
+        for idx, r in enumerate(ds):
+            if count >= docvqa_n:
+                break
+            q_obj = r.get("query")
+            q = q_obj.get("en") if isinstance(q_obj, dict) else str(q_obj or "")
+            answers = r.get("answers") or []
+            ans = str(answers[0]).strip() if answers else ""
+            if not q or not ans or r.get("image") is None:
+                continue
+            prompt = templates[count % len(templates)].format(q=q.strip())
+            rows.append(_make_sft_row(f"replay_docvqa_{idx}", "replay_docvqa", "vqa", "vqa", r["image"], prompt, ans))
+            count += 1
+        print(f"[replay] nielsr/docvqa_1200_examples@train: added {count} rows", flush=True)
+
+    if aokvqa_n > 0:
+        ds = load_dataset("HuggingFaceM4/A-OKVQA", split="train")
+        templates = [
+            "Answer the question about the image concisely with a short phrase.\nQuestion: {q}",
+            "Look at the image and answer briefly.\nQuestion: {q}",
+        ]
+        count = 0
+        for idx, r in enumerate(ds):
+            if count >= aokvqa_n:
+                break
+            q = str(r.get("question") or "").strip()
+            choices = r.get("choices") or []
+            cidx = r.get("correct_choice_idx")
+            if not q or cidx is None or not (0 <= int(cidx) < len(choices)) or r.get("image") is None:
+                continue
+            ans = str(choices[int(cidx)]).strip()
+            if not ans:
+                continue
+            prompt = templates[count % len(templates)].format(q=q)
+            rows.append(_make_sft_row(f"replay_aokvqa_{idx}", "replay_aokvqa", "vqa", "vqa", r["image"], prompt, ans))
+            count += 1
+        print(f"[replay] HuggingFaceM4/A-OKVQA@train: added {count} rows", flush=True)
+    return rows
+
+
 def build_all_datasets(
     out_dir: Path,
     synth_train_n: int = 1600,
@@ -138,6 +188,10 @@ def build_all_datasets(
     synth_smpo_n: int = 360,
     synth_eval_n: int = 160,
     include_real: bool = True,
+    real_cord_repeat: int = 1,
+    real_invoice_repeat: int = 1,
+    docvqa_replay_n: int = 0,
+    aokvqa_replay_n: int = 0,
 ) -> dict[str, int]:
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -150,9 +204,11 @@ def build_all_datasets(
     # ------------------------------------------------------------------
     if include_real:
         for sid, img, ext in _collect_real_split("naver-clova-ix/cord-v2", "train", convert_cord_v2_row, "real_cord"):
-            sft_rows.append(
-                _make_sft_row(sid, "real_cord", ext.doc_type, "extract", img, EXTRACTION_PROMPT, canonical_json(ext))
-            )
+            for rep in range(real_cord_repeat):
+                tag = sid if rep == 0 else f"{sid}_r{rep}"
+                sft_rows.append(
+                    _make_sft_row(tag, "real_cord", ext.doc_type, "extract", img, EXTRACTION_PROMPT, canonical_json(ext))
+                )
             # Also create a deterministic repair turn on 25% of real receipts
             if hash(sid) % 4 == 0:
                 bad_dict, diags = corrupt_extraction(ext.to_dict(), seed=abs(hash(sid)) % 100000)
@@ -176,9 +232,23 @@ def build_all_datasets(
         for sid, img, ext in _collect_real_split(
             "katanaml-org/invoices-donut-data-v1", "train", convert_invoice_donut_row, "real_invoice"
         ):
-            sft_rows.append(
-                _make_sft_row(sid, "real_invoice", ext.doc_type, "extract", img, EXTRACTION_PROMPT, canonical_json(ext))
-            )
+            for rep in range(real_invoice_repeat):
+                tag = sid if rep == 0 else f"{sid}_r{rep}"
+                sft_rows.append(
+                    _make_sft_row(tag, "real_invoice", ext.doc_type, "extract", img, EXTRACTION_PROMPT, canonical_json(ext))
+                )
+            if real_invoice_repeat > 1 and hash(sid) % 3 == 0:
+                bad_dict, diags = corrupt_extraction(ext.to_dict(), seed=abs(hash(sid)) % 100000)
+                if diags:
+                    rprompt = REPAIR_PROMPT_TEMPLATE.format(
+                        draft_json=canonical_json(bad_dict),
+                        diagnostics="\n".join(f"- {d}" for d in diags[:10]),
+                    )
+                    sft_rows.append(
+                        _make_sft_row(
+                            f"{sid}_repair", "real_invoice", ext.doc_type, "repair", img, rprompt, canonical_json(ext)
+                        )
+                    )
 
         for sid, img, ext in _collect_real_split(
             "katanaml-org/invoices-donut-data-v1", "validation", convert_invoice_donut_row, "real_invoice"
@@ -189,6 +259,12 @@ def build_all_datasets(
             "katanaml-org/invoices-donut-data-v1", "test", convert_invoice_donut_row, "real_invoice"
         ):
             eval_rows.append(_make_eval_row(sid, "real_invoice", ext.doc_type, "real", img, ext))
+
+    # ------------------------------------------------------------------
+    # 1b. Optional general VLM non-regression replay (never touches ChartQA)
+    # ------------------------------------------------------------------
+    if docvqa_replay_n > 0 or aokvqa_replay_n > 0:
+        sft_rows.extend(_collect_general_vqa_replay(docvqa_replay_n, aokvqa_replay_n))
 
     # ------------------------------------------------------------------
     # 2. Synthetic SFT train (seeds 10000..10000+synth_train_n)

@@ -19,7 +19,8 @@ from PIL import Image
 
 from projects.veridoc.eval_veridoc import generate_batch, load_gemma4_vlm
 from projects.veridoc.metrics import score_extraction
-from projects.veridoc.schema import EXTRACTION_PROMPT
+from projects.veridoc.schema import EXTRACTION_PROMPT, canonical_json
+from projects.veridoc.synth_gen import corrupt_extraction
 
 SMPO_FEATURES = Features(
     {
@@ -50,9 +51,10 @@ def mine_smpo_pairs(
     out_dir: Path,
     k_samples: int = 4,
     batch_size: int = 24,
-    temperature: float = 0.7,
+    temperature: float = 0.75,
     min_reward_gap: float = 0.08,
     max_prompts: int | None = None,
+    invariant_negatives: int = 80,
     seed: int = 1234,
 ) -> dict[str, Any]:
     ds = load_from_disk(str(prompts_dir))
@@ -65,10 +67,12 @@ def mine_smpo_pairs(
         "prompts_seen": 0,
         "pairs_onpolicy_both": 0,
         "pairs_gold_chosen_onpolicy_rejected": 0,
+        "pairs_invariant_corrupted": 0,
         "skipped_all_perfect": 0,
     }
 
     n = len(ds)
+    inv_neg_added = 0
     for start in range(0, n, batch_size):
         chunk = [ds[i] for i in range(start, min(start + batch_size, n))]
         imgs = [r["images"][0].convert("RGB") for r in chunk]
@@ -91,7 +95,7 @@ def mine_smpo_pairs(
                 sc = score_extraction(txt, gold)
                 per_item_cands[j].append((sc.composite_reward, sc, txt))
 
-        for row, img, cands in zip(chunk, imgs, per_item_cands):
+        for j, (row, img, cands) in enumerate(zip(chunk, imgs, per_item_cands)):
             stats["prompts_seen"] += 1
             cands.sort(key=lambda x: x[0], reverse=True)
             best_r, best_sc, best_txt = cands[0]
@@ -99,6 +103,29 @@ def mine_smpo_pairs(
 
             if worst_sc.verified_exact_match:
                 stats["skipped_all_perfect"] += 1
+                # Anchor formal invariants on synthetic/verified prompts via verifier-failing corruptions
+                if inv_neg_added < invariant_negatives:
+                    gold = json.loads(row["gold_json"])
+                    bad_dict, diags = corrupt_extraction(gold, seed=seed + start * 101 + j)
+                    if diags:
+                        bad_txt = canonical_json(bad_dict)
+                        bad_sc = score_extraction(bad_txt, gold)
+                        pairs.append(
+                            {
+                                "sample_id": f"{row['sample_id']}_invneg",
+                                "source": row["source"],
+                                "doc_type": row["doc_type"],
+                                "chosen_reward": 1.0,
+                                "rejected_reward": float(bad_sc.composite_reward),
+                                "rejected_diagnostics": "\n".join(diags)[:500],
+                                "images": [_img_bytes(img)],
+                                "prompt": [{"role": "user", "content": EXTRACTION_PROMPT}],
+                                "chosen": [{"role": "assistant", "content": row["gold_json"]}],
+                                "rejected": [{"role": "assistant", "content": bad_txt}],
+                            }
+                        )
+                        inv_neg_added += 1
+                        stats["pairs_invariant_corrupted"] += 1
                 continue
 
             if best_sc.verified_exact_match and (best_r - worst_r) >= min_reward_gap:
@@ -148,8 +175,9 @@ def main() -> None:
     parser.add_argument("--out_dir", type=Path, required=True)
     parser.add_argument("--k_samples", type=int, default=4)
     parser.add_argument("--batch_size", type=int, default=24)
-    parser.add_argument("--temperature", type=float, default=0.7)
+    parser.add_argument("--temperature", type=float, default=0.75)
     parser.add_argument("--max_prompts", type=int, default=None)
+    parser.add_argument("--invariant_negatives", type=int, default=80)
     args = parser.parse_args()
     mine_smpo_pairs(
         model_id=args.model_id,
@@ -160,6 +188,7 @@ def main() -> None:
         batch_size=args.batch_size,
         temperature=args.temperature,
         max_prompts=args.max_prompts,
+        invariant_negatives=args.invariant_negatives,
     )
 
 
