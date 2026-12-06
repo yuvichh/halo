@@ -375,6 +375,7 @@ def main() -> None:
     parser.add_argument("--model_id", type=str, default="google/gemma-4-E2B-it")
     parser.add_argument("--adapter_path", type=str, default=None)
     parser.add_argument("--eval_data", type=str, required=True, help="Local dataset dir, parquet file, or HF Hub repo")
+    parser.add_argument("--eval_config", type=str, default=None, help="Optional HF dataset config name")
     parser.add_argument("--eval_split", type=str, default="test")
     parser.add_argument("--seeds", type=str, default="42,43,44")
     parser.add_argument("--batch_size", type=int, default=8)
@@ -392,7 +393,7 @@ def main() -> None:
     elif eval_p.is_file() and eval_p.suffix == ".parquet":
         eval_ds = load_dataset("parquet", data_files=str(eval_p), split="train")
     else:
-        eval_ds = load_dataset(args.eval_data, split=args.eval_split)
+        eval_ds = load_dataset(args.eval_data, args.eval_config, split=args.eval_split)
 
     if args.max_samples is not None:
         eval_ds = eval_ds.select(range(min(args.max_samples, len(eval_ds))))

@@ -1,0 +1,12 @@
+{
+  "n_docs": 200,
+  "route": "tier0_deterministic",
+  "gpu_calls": 0,
+  "verified_exact_match": 1.0,
+  "invariants_ok": 1.0,
+  "totals_exact": 1.0,
+  "row_cell_f1": 1.0,
+  "total_wall_s": 0.182,
+  "avg_latency_ms": 0.91,
+  "docs_per_sec": 1099.0
+}
