@@ -3,8 +3,10 @@
 Evaluates:
 1. VeriDoc Held-Out Suite (real CORD-v2 test + real Invoices test + disjoint synthetic
    invoices, 2D-sum spreadsheets, thermal receipts, and payroll forms) across 3 seeds,
-   measuring BOTH Pass-1 and Pass-1 + Deterministic Verifier Self-Repair.
+   measuring PAIRED Pass-1 and Pass-1 + Deterministic Verifier Self-Repair.
 2. General VLM Non-Regression Check on untouched HuggingFaceM4/ChartQA test[:60].
+
+Uses batched left-padded generation for fast execution (~5 min for 3 seeds on 1x H100).
 """
 
 from __future__ import annotations
@@ -23,20 +25,29 @@ from peft import PeftModel
 from transformers import AutoConfig, AutoModelForImageTextToText, AutoProcessor
 
 from projects.veridoc.metrics import score_extraction
-from projects.veridoc.router import run_hybrid_pipeline
-from projects.veridoc.schema import to_decimal
+from projects.veridoc.schema import (
+    EXTRACTION_PROMPT,
+    REPAIR_PROMPT_TEMPLATE,
+    canonical_json,
+    to_decimal,
+)
+from projects.veridoc.verifier import verify_extraction
 
 
 def load_gemma4_vlm(model_id: str, adapter_path: str | None = None):
     """Load Gemma 4 E2B (with optional LoRA adapter) safely with audio-tower eager fallback."""
     cfg = AutoConfig.from_pretrained(model_id)
-    # Mirror Halo's resolve_build_attn_implementation (#411): audio tower uses eager, rest SDPA
     attn_impl: str | dict[str, str | None] = "sdpa"
     if getattr(cfg, "audio_config", None) is not None:
         present = [name for name in cfg.sub_configs if getattr(cfg, name, None) is not None]
         attn_impl = {"": "sdpa", **{name: (None if name == "audio_config" else "sdpa") for name in present}}
 
     processor = AutoProcessor.from_pretrained(adapter_path or model_id)
+    if getattr(processor, "tokenizer", None) is not None:
+        processor.tokenizer.padding_side = "left"
+        if processor.tokenizer.pad_token_id is None:
+            processor.tokenizer.pad_token = processor.tokenizer.eos_token
+
     model = AutoModelForImageTextToText.from_pretrained(
         model_id,
         torch_dtype=torch.bfloat16,
@@ -51,36 +62,45 @@ def load_gemma4_vlm(model_id: str, adapter_path: str | None = None):
 
 
 @torch.inference_mode()
-def generate_one(
+def generate_batch(
     model,
     processor,
-    image,
-    prompt_text: str,
+    images: list[Any],
+    prompts: list[str],
     seed: int,
     max_new_tokens: int = 768,
     temperature: float = 0.2,
-) -> tuple[str, int, float]:
-    """Generate one response deterministically seeded and return (text, gen_tokens, elapsed_s)."""
+) -> list[tuple[str, int, float]]:
+    """Run batched left-padded generation, returning [(text, gen_tokens, per_item_s), ...]."""
+    assert len(images) == len(prompts)
+    if not images:
+        return []
+
     torch.manual_seed(seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
 
-    messages = [
-        {
-            "role": "user",
-            "content": [
-                {"type": "image"},
-                {"type": "text", "text": prompt_text},
-            ],
-        }
-    ]
-    text = processor.apply_chat_template(
-        messages,
-        tokenize=False,
-        add_generation_prompt=True,
-        enable_thinking=False,
-    )
-    inputs = processor(text=[text], images=[image], return_tensors="pt").to(model.device)
+    texts = []
+    for prompt_text in prompts:
+        messages = [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "image"},
+                    {"type": "text", "text": prompt_text},
+                ],
+            }
+        ]
+        texts.append(
+            processor.apply_chat_template(
+                messages,
+                tokenize=False,
+                add_generation_prompt=True,
+                enable_thinking=False,
+            )
+        )
+
+    inputs = processor(text=texts, images=images, padding=True, return_tensors="pt").to(model.device)
     prompt_len = inputs["input_ids"].shape[1]
 
     t0 = time.perf_counter()
@@ -94,11 +114,18 @@ def generate_one(
         gen_kwargs["temperature"] = temperature
         gen_kwargs["top_p"] = 0.95
     out_ids = model.generate(**inputs, **gen_kwargs)
-    elapsed = time.perf_counter() - t0
+    per_item_s = (time.perf_counter() - t0) / len(images)
 
-    new_ids = out_ids[0, prompt_len:]
-    decoded = processor.tokenizer.decode(new_ids, skip_special_tokens=True).strip()
-    return decoded, int(new_ids.shape[0]), elapsed
+    results: list[tuple[str, int, float]] = []
+    eos_id = processor.tokenizer.eos_token_id
+    pad_id = processor.tokenizer.pad_token_id
+    for i in range(len(images)):
+        new_ids = out_ids[i, prompt_len:]
+        # Count non-pad generated tokens
+        n_tok = int(((new_ids != pad_id) & (new_ids != eos_id)).sum().item()) + 1
+        decoded = processor.tokenizer.decode(new_ids, skip_special_tokens=True).strip()
+        results.append((decoded, n_tok, per_item_s))
+    return results
 
 
 def _chartqa_match(pred: str, gold_labels: list[str]) -> bool:
@@ -106,7 +133,6 @@ def _chartqa_match(pred: str, gold_labels: list[str]) -> bool:
     cleaned = pred.strip()
     if "<channel|>" in cleaned:
         cleaned = cleaned.split("<channel|>")[-1].strip()
-    # Check final line or full answer
     candidates = [cleaned, cleaned.splitlines()[-1].strip() if cleaned.splitlines() else cleaned]
     nums_in_pred = re.findall(r"-?\d+(?:\.\d+)?%?", cleaned)
     if nums_in_pred:
@@ -130,103 +156,217 @@ def _chartqa_match(pred: str, gold_labels: list[str]) -> bool:
     return False
 
 
-def eval_chartqa_non_regression(model, processor, n_samples: int = 60, seed: int = 42) -> dict[str, Any]:
+def eval_chartqa_non_regression(
+    model,
+    processor,
+    n_samples: int = 60,
+    seed: int = 42,
+    batch_size: int = 8,
+) -> dict[str, Any]:
     ds = load_dataset("HuggingFaceM4/ChartQA", split=f"test[:{n_samples}]")
     hits = 0
-    for i, row in enumerate(ds):
-        prompt = f"Answer the following question about the chart concisely with only the final value or short answer.\nQuestion: {row['query']}"
-        pred, _, _ = generate_one(model, processor, row["image"].convert("RGB"), prompt, seed=seed + i, max_new_tokens=64, temperature=0.0)
-        labels = row["label"] if isinstance(row["label"], list) else [row["label"]]
-        if _chartqa_match(pred, labels):
-            hits += 1
+    for start in range(0, len(ds), batch_size):
+        chunk = [ds[i] for i in range(start, min(start + batch_size, len(ds)))]
+        imgs = [r["image"].convert("RGB") for r in chunk]
+        prompts = [
+            f"Answer the following question about the chart concisely with only the final value or short answer.\nQuestion: {r['query']}"
+            for r in chunk
+        ]
+        outs = generate_batch(model, processor, imgs, prompts, seed=seed + start, max_new_tokens=64, temperature=0.0)
+        for row, (pred, _, _) in zip(chunk, outs):
+            labels = row["label"] if isinstance(row["label"], list) else [row["label"]]
+            if _chartqa_match(pred, labels):
+                hits += 1
     acc = hits / len(ds) if len(ds) else 0.0
     return {"dataset": "HuggingFaceM4/ChartQA@test", "n": len(ds), "relaxed_accuracy": round(acc, 4)}
 
 
-def evaluate_once(
+def _agg(items: list[dict[str, Any]]) -> dict[str, Any]:
+    n = max(len(items), 1)
+    return {
+        "n": len(items),
+        "strict_json": round(sum(r["strict_json"] for r in items) / n, 4),
+        "schema_ok": round(sum(r["schema_ok"] for r in items) / n, 4),
+        "invariants_ok": round(sum(r["invariants_ok"] for r in items) / n, 4),
+        "totals_exact": round(sum(r["totals_exact"] for r in items) / n, 4),
+        "row_cell_f1": round(sum(r["row_cell_f1"] for r in items) / n, 4),
+        "numeric_exact_acc": round(sum(r["numeric_exact_acc"] for r in items) / n, 4),
+        "verified_exact_match": round(sum(r["verified_exact_match"] for r in items) / n, 4),
+        "composite_reward": round(sum(r["composite_reward"] for r in items) / n, 4),
+        "pass1_verified_rate": round(sum(1 for r in items if r["route"] == "tier1_vlm_pass1") / n, 4),
+        "repaired_rate": round(sum(1 for r in items if r["route"] == "tier2_vlm_repaired") / n, 4),
+        "avg_model_calls": round(sum(r["model_calls"] for r in items) / n, 4),
+        "avg_output_tokens": round(sum(r["output_tokens"] for r in items) / n, 1),
+        "avg_latency_s": round(sum(r["latency_s"] for r in items) / n, 3),
+    }
+
+
+def _make_record(row: dict[str, Any], raw: str, route: str, calls: int, tokens: int, latency_s: float) -> dict[str, Any]:
+    gold = json.loads(row["gold_json"])
+    sc = score_extraction(raw, gold)
+    return {
+        "sample_id": row["sample_id"],
+        "source": row["source"],
+        "doc_type": row["doc_type"],
+        "difficulty": row["difficulty"],
+        "route": route,
+        "model_calls": calls,
+        "output_tokens": tokens,
+        "latency_s": round(latency_s, 4),
+        "strict_json": sc.strict_json,
+        "schema_ok": sc.schema_ok,
+        "invariants_ok": sc.invariants_ok,
+        "totals_exact": sc.totals_exact,
+        "row_cell_f1": round(sc.row_cell_f1, 4),
+        "numeric_exact_acc": round(sc.numeric_exact_acc, 4),
+        "metadata_acc": round(sc.metadata_acc, 4),
+        "verified_exact_match": sc.verified_exact_match,
+        "composite_reward": sc.composite_reward,
+    }
+
+
+def evaluate_seed_paired(
     model,
     processor,
     eval_ds,
     seed: int,
-    enable_repair: bool,
+    batch_size: int,
     temperature: float,
     max_new_tokens: int,
-) -> dict[str, Any]:
-    per_source: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    records: list[dict[str, Any]] = []
+    enable_repair: bool,
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """Run Pass-1 once in batches, then optionally run deterministic verify-and-repair on failures."""
+    n = len(eval_ds)
+    pass1_raws: list[str] = []
+    pass1_toks: list[int] = []
+    pass1_lats: list[float] = []
+    images_cache: list[Any] = []
+    rows_meta: list[dict[str, Any]] = []
 
-    for idx, row in enumerate(eval_ds):
-        img = row["images"][0].convert("RGB")
-        gold = json.loads(row["gold_json"])
-        row_seed = seed * 10000 + idx
-        tok_total = 0
-        lat_total = 0.0
-        call_i = 0
+    for start in range(0, n, batch_size):
+        chunk = [eval_ds[i] for i in range(start, min(start + batch_size, n))]
+        imgs = [r["images"][0].convert("RGB") for r in chunk]
+        prompts = [EXTRACTION_PROMPT] * len(chunk)
+        outs = generate_batch(
+            model,
+            processor,
+            imgs,
+            prompts,
+            seed=seed * 10000 + start,
+            max_new_tokens=max_new_tokens,
+            temperature=temperature,
+        )
+        for row, img, (txt, ntok, dt) in zip(chunk, imgs, outs):
+            rows_meta.append(row)
+            images_cache.append(img)
+            pass1_raws.append(txt)
+            pass1_toks.append(ntok)
+            pass1_lats.append(dt)
 
-        def _gen(image_obj, prompt_str: str) -> str:
-            nonlocal tok_total, lat_total, call_i
-            txt, n_tok, dt = generate_one(
-                model,
-                processor,
-                image_obj,
-                prompt_str,
-                seed=row_seed + call_i * 97,
-                max_new_tokens=max_new_tokens,
-                temperature=temperature,
+    # Score Pass-1 and identify items needing Tier-2 deterministic repair
+    p1_records: list[dict[str, Any]] = []
+    p1_by_src: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    repair_indices: list[int] = []
+    repair_prompts: list[str] = []
+    p1_vers = []
+
+    for i, (row, raw, tok, lat) in enumerate(zip(rows_meta, pass1_raws, pass1_toks, pass1_lats)):
+        ver1 = verify_extraction(raw)
+        p1_vers.append(ver1)
+        route1 = "tier1_vlm_pass1" if ver1.passed else "tier2_vlm_unverified"
+        rec = _make_record(row, raw, route1, 1, tok, lat)
+        p1_records.append(rec)
+        p1_by_src[row["source"]].append(rec)
+
+        if enable_repair and not ver1.passed:
+            draft_str = canonical_json(ver1.parsed) if ver1.parsed is not None else raw[:2000]
+            repair_indices.append(i)
+            repair_prompts.append(
+                REPAIR_PROMPT_TEMPLATE.format(
+                    draft_json=draft_str,
+                    diagnostics=ver1.format_diagnostics(),
+                )
             )
-            tok_total += n_tok
-            lat_total += dt
-            call_i += 1
-            return txt
 
-        pipe_out = run_hybrid_pipeline(img, vlm_generate=_gen, enable_repair=enable_repair)
-        sc = score_extraction(pipe_out.raw_output, gold)
-        rec = {
-            "sample_id": row["sample_id"],
-            "source": row["source"],
-            "doc_type": row["doc_type"],
-            "difficulty": row["difficulty"],
-            "route": pipe_out.route,
-            "model_calls": pipe_out.model_calls,
-            "output_tokens": tok_total,
-            "latency_s": round(lat_total, 4),
-            "strict_json": sc.strict_json,
-            "schema_ok": sc.schema_ok,
-            "invariants_ok": sc.invariants_ok,
-            "totals_exact": sc.totals_exact,
-            "row_cell_f1": round(sc.row_cell_f1, 4),
-            "numeric_exact_acc": round(sc.numeric_exact_acc, 4),
-            "metadata_acc": round(sc.metadata_acc, 4),
-            "verified_exact_match": sc.verified_exact_match,
-            "composite_reward": sc.composite_reward,
-        }
-        records.append(rec)
-        per_source[row["source"]].append(rec)
-
-    def _agg(items: list[dict[str, Any]]) -> dict[str, Any]:
-        n = max(len(items), 1)
-        return {
-            "n": len(items),
-            "strict_json": round(sum(r["strict_json"] for r in items) / n, 4),
-            "schema_ok": round(sum(r["schema_ok"] for r in items) / n, 4),
-            "invariants_ok": round(sum(r["invariants_ok"] for r in items) / n, 4),
-            "totals_exact": round(sum(r["totals_exact"] for r in items) / n, 4),
-            "row_cell_f1": round(sum(r["row_cell_f1"] for r in items) / n, 4),
-            "numeric_exact_acc": round(sum(r["numeric_exact_acc"] for r in items) / n, 4),
-            "verified_exact_match": round(sum(r["verified_exact_match"] for r in items) / n, 4),
-            "composite_reward": round(sum(r["composite_reward"] for r in items) / n, 4),
-            "pass1_verified_rate": round(sum(1 for r in items if r["route"] == "tier1_vlm_pass1") / n, 4),
-            "repaired_rate": round(sum(1 for r in items if r["route"] == "tier2_vlm_repaired") / n, 4),
-            "avg_model_calls": round(sum(r["model_calls"] for r in items) / n, 4),
-            "avg_output_tokens": round(sum(r["output_tokens"] for r in items) / n, 1),
-            "avg_latency_s": round(sum(r["latency_s"] for r in items) / n, 3),
-        }
-
-    return {
+    pass1_report = {
         "seed": seed,
-        "enable_repair": enable_repair,
-        "overall": _agg(records),
-        "by_source": {src: _agg(items) for src, items in sorted(per_source.items())},
+        "enable_repair": False,
+        "overall": _agg(p1_records),
+        "by_source": {src: _agg(items) for src, items in sorted(p1_by_src.items())},
+    }
+
+    if not enable_repair:
+        return pass1_report, None
+
+    # Run batched Tier-2 repair ONLY on failed items
+    repaired_outputs: dict[int, tuple[str, int, float]] = {}
+    for start in range(0, len(repair_indices), batch_size):
+        sub_idx = repair_indices[start : start + batch_size]
+        sub_imgs = [images_cache[idx] for idx in sub_idx]
+        sub_prompts = repair_prompts[start : start + batch_size]
+        outs = generate_batch(
+            model,
+            processor,
+            sub_imgs,
+            sub_prompts,
+            seed=seed * 10000 + 5000 + start,
+            max_new_tokens=max_new_tokens,
+            temperature=temperature,
+        )
+        for idx, out in zip(sub_idx, outs):
+            repaired_outputs[idx] = out
+
+    rep_records: list[dict[str, Any]] = []
+    rep_by_src: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for i, row in enumerate(rows_meta):
+        if i not in repaired_outputs:
+            rec = p1_records[i]
+        else:
+            ver1 = p1_vers[i]
+            raw2, tok2, lat2 = repaired_outputs[i]
+            ver2 = verify_extraction(raw2)
+            tot_tok = pass1_toks[i] + tok2
+            tot_lat = pass1_lats[i] + lat2
+            if ver2.passed:
+                chosen_raw, route = raw2, "tier2_vlm_repaired"
+            elif (ver2.schema_ok and not ver1.schema_ok) or (
+                ver2.schema_ok and ver1.schema_ok and len(ver2.diagnostics) < len(ver1.diagnostics)
+            ):
+                chosen_raw, route = raw2, "tier2_vlm_unverified"
+            else:
+                chosen_raw, route = pass1_raws[i], "tier2_vlm_unverified"
+            rec = _make_record(row, chosen_raw, route, 2, tot_tok, tot_lat)
+        rep_records.append(rec)
+        rep_by_src[row["source"]].append(rec)
+
+    repair_report = {
+        "seed": seed,
+        "enable_repair": True,
+        "overall": _agg(rep_records),
+        "by_source": {src: _agg(items) for src, items in sorted(rep_by_src.items())},
+    }
+    return pass1_report, repair_report
+
+
+def _mean_over_seeds(seed_runs: list[dict[str, Any]]) -> dict[str, Any]:
+    keys = [
+        "strict_json",
+        "schema_ok",
+        "invariants_ok",
+        "totals_exact",
+        "row_cell_f1",
+        "numeric_exact_acc",
+        "verified_exact_match",
+        "composite_reward",
+        "pass1_verified_rate",
+        "repaired_rate",
+        "avg_model_calls",
+        "avg_output_tokens",
+        "avg_latency_s",
+    ]
+    return {
+        k: round(sum(r["overall"][k] for r in seed_runs) / len(seed_runs), 4)
+        for k in keys
     }
 
 
@@ -237,6 +377,7 @@ def main() -> None:
     parser.add_argument("--eval_data", type=str, required=True, help="Local dataset dir, parquet file, or HF Hub repo")
     parser.add_argument("--eval_split", type=str, default="test")
     parser.add_argument("--seeds", type=str, default="42,43,44")
+    parser.add_argument("--batch_size", type=int, default=8)
     parser.add_argument("--temperature", type=float, default=0.2)
     parser.add_argument("--max_new_tokens", type=int, default=768)
     parser.add_argument("--max_samples", type=int, default=None)
@@ -257,56 +398,58 @@ def main() -> None:
         eval_ds = eval_ds.select(range(min(args.max_samples, len(eval_ds))))
 
     seeds = [int(s.strip()) for s in args.seeds.split(",") if s.strip()]
-    print(f"[eval] Loading model={args.model_id} adapter={args.adapter_path} on {len(eval_ds)} items, seeds={seeds}")
+    print(
+        f"[eval] Loading model={args.model_id} adapter={args.adapter_path} "
+        f"items={len(eval_ds)} seeds={seeds} bs={args.batch_size}",
+        flush=True,
+    )
     model, processor = load_gemma4_vlm(args.model_id, args.adapter_path)
 
-    modes = [False] if args.skip_repair else [False, True]
-    results_by_mode: dict[str, Any] = {}
+    p1_runs: list[dict[str, Any]] = []
+    rep_runs: list[dict[str, Any]] = []
 
-    for enable_repair in modes:
-        mode_key = "with_verifier_repair" if enable_repair else "pass1_only"
-        seed_runs = []
-        for s in seeds:
-            print(f"[eval] Running mode={mode_key} seed={s} ...")
-            run = evaluate_once(
-                model,
-                processor,
-                eval_ds,
-                seed=s,
-                enable_repair=enable_repair,
-                temperature=args.temperature,
-                max_new_tokens=args.max_new_tokens,
+    for s in seeds:
+        t0 = time.perf_counter()
+        p1, rep = evaluate_seed_paired(
+            model,
+            processor,
+            eval_ds,
+            seed=s,
+            batch_size=args.batch_size,
+            temperature=args.temperature,
+            max_new_tokens=args.max_new_tokens,
+            enable_repair=not args.skip_repair,
+        )
+        dt = time.perf_counter() - t0
+        p1_runs.append(p1)
+        print(
+            f"  [seed={s} {dt:.1f}s] Pass-1: VEM={p1['overall']['verified_exact_match']:.4f} "
+            f"inv={p1['overall']['invariants_ok']:.4f} f1={p1['overall']['row_cell_f1']:.4f} "
+            f"tot={p1['overall']['totals_exact']:.4f}",
+            flush=True,
+        )
+        if rep is not None:
+            rep_runs.append(rep)
+            print(
+                f"  [seed={s}] +Repair: VEM={rep['overall']['verified_exact_match']:.4f} "
+                f"inv={rep['overall']['invariants_ok']:.4f} f1={rep['overall']['row_cell_f1']:.4f} "
+                f"calls={rep['overall']['avg_model_calls']:.2f}",
+                flush=True,
             )
-            print(f"  -> seed={s} VEM={run['overall']['verified_exact_match']:.4f} inv={run['overall']['invariants_ok']:.4f} f1={run['overall']['row_cell_f1']:.4f} tot={run['overall']['totals_exact']:.4f}")
-            seed_runs.append(run)
 
-        # Mean across seeds
-        keys = [
-            "strict_json",
-            "schema_ok",
-            "invariants_ok",
-            "totals_exact",
-            "row_cell_f1",
-            "numeric_exact_acc",
-            "verified_exact_match",
-            "composite_reward",
-            "pass1_verified_rate",
-            "repaired_rate",
-            "avg_model_calls",
-            "avg_output_tokens",
-            "avg_latency_s",
-        ]
-        mean_overall = {
-            k: round(sum(r["overall"][k] for r in seed_runs) / len(seed_runs), 4)
-            for k in keys
-        }
-        results_by_mode[mode_key] = {"mean": mean_overall, "seeds": seed_runs}
+    modes: dict[str, Any] = {
+        "pass1_only": {"mean": _mean_over_seeds(p1_runs), "seeds": p1_runs},
+    }
+    if rep_runs:
+        modes["with_verifier_repair"] = {"mean": _mean_over_seeds(rep_runs), "seeds": rep_runs}
 
     chartqa_res = None
     if args.chartqa_n > 0:
-        print(f"[eval] Running ChartQA non-regression check (n={args.chartqa_n}) ...")
-        chartqa_res = eval_chartqa_non_regression(model, processor, n_samples=args.chartqa_n, seed=seeds[0])
-        print(f"  -> ChartQA relaxed_accuracy={chartqa_res['relaxed_accuracy']:.4f}")
+        print(f"[eval] Running ChartQA non-regression check (n={args.chartqa_n}) ...", flush=True)
+        chartqa_res = eval_chartqa_non_regression(
+            model, processor, n_samples=args.chartqa_n, seed=seeds[0], batch_size=args.batch_size
+        )
+        print(f"  -> ChartQA relaxed_accuracy={chartqa_res['relaxed_accuracy']:.4f}", flush=True)
 
     payload = {
         "model_id": args.model_id,
@@ -315,12 +458,12 @@ def main() -> None:
         "num_eval_items": len(eval_ds),
         "seeds": seeds,
         "temperature": args.temperature,
-        "modes": results_by_mode,
+        "modes": modes,
         "non_regression_chartqa": chartqa_res,
     }
     args.out_json.parent.mkdir(parents=True, exist_ok=True)
     args.out_json.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    print(f"[eval] Wrote {args.out_json}")
+    print(f"[eval] Wrote {args.out_json}", flush=True)
 
 
 if __name__ == "__main__":

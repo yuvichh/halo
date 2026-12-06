@@ -1,4 +1,4 @@
-"""Stage-2 Verifier-Guided SMPO preference-pair miner.
+"""Stage-2 Verifier-Guided SMPO preference-pair miner (batched for H100 speed).
 
 Samples K on-policy extractions from the Stage-1 SFT Gemma 4 E2B checkpoint on held-out
 training prompts, grades every candidate deterministically with `verify_extraction` and
@@ -17,7 +17,7 @@ from typing import Any
 from datasets import Dataset, Features, Image as HFImage, Sequence, Value, load_from_disk
 from PIL import Image
 
-from projects.veridoc.eval_veridoc import generate_one, load_gemma4_vlm
+from projects.veridoc.eval_veridoc import generate_batch, load_gemma4_vlm
 from projects.veridoc.metrics import score_extraction
 from projects.veridoc.schema import EXTRACTION_PROMPT
 
@@ -39,7 +39,7 @@ SMPO_FEATURES = Features(
 
 def _img_bytes(img: Image.Image) -> dict[str, Any]:
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, format="PNG")
+    img.convert("RGB").save(buf, format="JPEG", quality=92)
     return {"bytes": buf.getvalue(), "path": None}
 
 
@@ -49,6 +49,7 @@ def mine_smpo_pairs(
     prompts_dir: Path,
     out_dir: Path,
     k_samples: int = 4,
+    batch_size: int = 8,
     temperature: float = 0.7,
     min_reward_gap: float = 0.08,
     max_prompts: int | None = None,
@@ -67,66 +68,67 @@ def mine_smpo_pairs(
         "skipped_all_perfect": 0,
     }
 
-    for idx, row in enumerate(ds):
-        stats["prompts_seen"] += 1
-        img = row["images"][0].convert("RGB")
-        gold_json = row["gold_json"]
-        gold = json.loads(gold_json)
+    n = len(ds)
+    for start in range(0, n, batch_size):
+        chunk = [ds[i] for i in range(start, min(start + batch_size, n))]
+        imgs = [r["images"][0].convert("RGB") for r in chunk]
+        prompts = [EXTRACTION_PROMPT] * len(chunk)
 
-        cands = []
+        # Sample K rollouts per image across the batch
+        per_item_cands: list[list[tuple[float, Any, str]]] = [[] for _ in chunk]
         for k in range(k_samples):
-            txt, _, _ = generate_one(
+            outs = generate_batch(
                 model,
                 processor,
-                img,
-                EXTRACTION_PROMPT,
-                seed=seed + idx * 31 + k * 7,
+                imgs,
+                prompts,
+                seed=seed + start * 31 + k * 97,
                 max_new_tokens=768,
                 temperature=temperature,
             )
-            sc = score_extraction(txt, gold)
-            cands.append((sc.composite_reward, sc, txt))
+            for j, (row, (txt, _, _)) in enumerate(zip(chunk, outs)):
+                gold = json.loads(row["gold_json"])
+                sc = score_extraction(txt, gold)
+                per_item_cands[j].append((sc.composite_reward, sc, txt))
 
-        cands.sort(key=lambda x: x[0], reverse=True)
-        best_r, best_sc, best_txt = cands[0]
-        worst_r, worst_sc, worst_txt = cands[-1]
+        for row, img, cands in zip(chunk, imgs, per_item_cands):
+            stats["prompts_seen"] += 1
+            cands.sort(key=lambda x: x[0], reverse=True)
+            best_r, best_sc, best_txt = cands[0]
+            worst_r, worst_sc, worst_txt = cands[-1]
 
-        # Skip prompts where all K rollouts are already verified exact matches
-        if worst_sc.verified_exact_match:
-            stats["skipped_all_perfect"] += 1
-            continue
+            if worst_sc.verified_exact_match:
+                stats["skipped_all_perfect"] += 1
+                continue
 
-        # Prefer fully on-policy verified chosen vs on-policy failed rejected
-        if best_sc.verified_exact_match and (best_r - worst_r) >= min_reward_gap:
-            chosen_txt = best_txt
-            chosen_r = best_r
-            stats["pairs_onpolicy_both"] += 1
-        else:
-            # All K rollouts had an error -> use verified gold as chosen vs hardest on-policy failure
-            chosen_txt = gold_json
-            chosen_r = 1.0
-            stats["pairs_gold_chosen_onpolicy_rejected"] += 1
+            if best_sc.verified_exact_match and (best_r - worst_r) >= min_reward_gap:
+                chosen_txt = best_txt
+                chosen_r = best_r
+                stats["pairs_onpolicy_both"] += 1
+            else:
+                chosen_txt = row["gold_json"]
+                chosen_r = 1.0
+                stats["pairs_gold_chosen_onpolicy_rejected"] += 1
 
-        if not chosen_txt.strip() or not worst_txt.strip() or chosen_txt.strip() == worst_txt.strip():
-            continue
+            if not chosen_txt.strip() or not worst_txt.strip() or chosen_txt.strip() == worst_txt.strip():
+                continue
 
-        pairs.append(
-            {
-                "sample_id": row["sample_id"],
-                "source": row["source"],
-                "doc_type": row["doc_type"],
-                "chosen_reward": float(chosen_r),
-                "rejected_reward": float(worst_r),
-                "rejected_diagnostics": worst_sc.verification.format_diagnostics()[:500],
-                "images": [_img_bytes(img)],
-                "prompt": [{"role": "user", "content": EXTRACTION_PROMPT}],
-                "chosen": [{"role": "assistant", "content": chosen_txt}],
-                "rejected": [{"role": "assistant", "content": worst_txt}],
-            }
-        )
+            pairs.append(
+                {
+                    "sample_id": row["sample_id"],
+                    "source": row["source"],
+                    "doc_type": row["doc_type"],
+                    "chosen_reward": float(chosen_r),
+                    "rejected_reward": float(worst_r),
+                    "rejected_diagnostics": worst_sc.verification.format_diagnostics()[:500],
+                    "images": [_img_bytes(img)],
+                    "prompt": [{"role": "user", "content": EXTRACTION_PROMPT}],
+                    "chosen": [{"role": "assistant", "content": chosen_txt}],
+                    "rejected": [{"role": "assistant", "content": worst_txt}],
+                }
+            )
 
-        if (idx + 1) % 25 == 0:
-            print(f"[mine_smpo] processed {idx + 1}/{len(ds)} prompts -> {len(pairs)} pairs ({stats})")
+        print(f"[mine_smpo] processed {min(start + batch_size, n)}/{n} prompts -> {len(pairs)} pairs ({stats})", flush=True)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     smpo_ds = Dataset.from_list(pairs, features=SMPO_FEATURES).shuffle(seed=42)
@@ -134,7 +136,7 @@ def mine_smpo_pairs(
     smpo_ds.to_parquet(str(out_dir / "smpo_train.parquet"))
     stats["total_pairs"] = len(smpo_ds)
     (out_dir / "mining_stats.json").write_text(json.dumps(stats, indent=2), encoding="utf-8")
-    print("[mine_smpo] complete:", json.dumps(stats))
+    print("[mine_smpo] complete:", json.dumps(stats), flush=True)
     return stats
 
 
@@ -145,6 +147,7 @@ def main() -> None:
     parser.add_argument("--prompts_dir", type=Path, required=True)
     parser.add_argument("--out_dir", type=Path, required=True)
     parser.add_argument("--k_samples", type=int, default=4)
+    parser.add_argument("--batch_size", type=int, default=8)
     parser.add_argument("--temperature", type=float, default=0.7)
     parser.add_argument("--max_prompts", type=int, default=None)
     args = parser.parse_args()
@@ -154,6 +157,7 @@ def main() -> None:
         prompts_dir=args.prompts_dir,
         out_dir=args.out_dir,
         k_samples=args.k_samples,
+        batch_size=args.batch_size,
         temperature=args.temperature,
         max_prompts=args.max_prompts,
     )
