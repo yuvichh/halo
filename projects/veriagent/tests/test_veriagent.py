@@ -112,7 +112,7 @@ def test_all_code_and_visual_code_tasks_soundness():
         + build_visual_code_tasks("train", per_domain=1, seed=42)
         + build_visual_code_tasks("eval", per_domain=1, seed=42)
     )
-    assert len(all_tasks) == 10 + 6 + 5 + 4
+    assert len(all_tasks) == 22 + 6 + 11 + 4
 
     for task in all_tasks:
         assert task.formal_spec_code is not None
@@ -230,7 +230,7 @@ def test_trajectory_synth_all_25_domains_with_error_recovery_and_crop_zoom():
         + build_visual_code_tasks("train", per_domain=1, seed=7)
         + build_visual_code_tasks("eval", per_domain=1, seed=7)
     )
-    assert len(tasks) == 25
+    assert len(tasks) == 43
     for t in tasks:
         row = synthesize_verified_trajectory(
             t,

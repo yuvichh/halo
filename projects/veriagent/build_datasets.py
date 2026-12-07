@@ -266,7 +266,7 @@ def build_all_datasets(
         row = synthesize_verified_trajectory(
             t,
             rng,
-            inject_error_recovery=(not t.should_escalate and rng.random() < 0.30),
+            inject_error_recovery=(not t.should_escalate and rng.random() < 0.55),
             use_crop_zoom=False,
         )
         if row is not None:
@@ -276,8 +276,8 @@ def build_all_datasets(
         row = synthesize_verified_trajectory(
             t,
             rng,
-            inject_error_recovery=(not t.should_escalate and rng.random() < 0.25),
-            use_crop_zoom=(rng.random() < 0.55),
+            inject_error_recovery=(not t.should_escalate and rng.random() < 0.55),
+            use_crop_zoom=(rng.random() < 0.50),
         )
         if row is not None:
             sft_rows.append(row)

@@ -1,11 +1,17 @@
-"""Verified multi-turn expert trajectory synthesizer for VeriAgent SFT & DPO.
+"""Verified multi-turn expert trajectory synthesizer for VeriAgent v2 SFT & SMPO.
 
 Every synthesized trajectory executes LIVE inside VeriAgentEnv (zero faked observations)
 and asserts grade.solved == True before emission. Supports:
-- Clean multi-turn debug -> patch -> test -> formal verify -> submit flows
-- Realistic tool/verifier error-recovery trajectories (bad patch / incomplete fix -> recover)
-- Active-vision crop_zoom turns attaching real PIL crops to follow-up user observations
-- Calibrated contradiction escalation trajectories (verify -> CONTRADICTION -> escalate)
+- Grounded diagnostic thoughts referencing real test failures, visual spec numbers, and diffs
+- Reading both source code AND read-only unit tests (`test_*.py`) before patching
+- True 2-step counterexample-driven iterative repair:
+    patch_1 (partial) -> verify_formal (status: FAILED + counterexample) ->
+    diagnose counterexample (explicitly NOT submitting/escalating on FAILED!) ->
+    patch_2 (fixed) -> verify_formal (status: PROVEN + PROOF-...) -> submit_solution
+- Realistic whitespace/blank-line PATCH_NO_MATCH recovery
+- Active-vision crop_zoom turns attaching real PIL crops (targeting bottom/middle rules & totals)
+- Grounded visual-diff thoughts on real CORD-v2 & invoice document audit tasks
+- Calibrated contradiction escalation trajectories (status: CONTRADICTION -> escalate)
 """
 
 from __future__ import annotations
@@ -13,6 +19,7 @@ from __future__ import annotations
 import copy
 import json
 import random
+import re
 from typing import Any
 
 from PIL import Image
@@ -48,7 +55,6 @@ def _minimal_diff_snippet(buggy: str, fixed: str) -> tuple[str, str]:
     ):
         suffix += 1
 
-    # Expand by 1 context line if needed so old_str is strictly unique in buggy
     for ctx in (1, 2, 3, len(b_lines)):
         b_start = max(0, prefix - ctx)
         b_end = min(len(b_lines), len(b_lines) - suffix + ctx)
@@ -59,6 +65,169 @@ def _minimal_diff_snippet(buggy: str, fixed: str) -> tuple[str, str]:
         if old_s and buggy.count(old_s) == 1:
             return old_s, new_s
     return buggy, fixed
+
+
+def _extract_failure_summary(obs_text: str) -> str:
+    """Pull the single most informative failure/counterexample line from a tool response."""
+    for ln in obs_text.splitlines():
+        s = ln.strip()
+        if s.startswith("- ") and ("VIOLATION" in s or "MISMATCH" in s or "EXCEPTION" in s or "CONTRADICTION" in s):
+            return s[2:].strip()[:220]
+    for ln in obs_text.splitlines():
+        s = ln.strip()
+        if any(tok in s for tok in ("AssertionError:", "ValueError:", "TypeError:", "KeyError:", "IndexError:", "FAIL:", "ERROR:")):
+            return s[:220]
+    for ln in obs_text.splitlines():
+        s = ln.strip()
+        if " ... FAIL" in s or " ... ERROR" in s:
+            return s[:200]
+    return "unit test or formal invariant check failed"
+
+
+def _extract_bug_comment(buggy_code: str) -> str:
+    """If the buggy file has an inline `# BUG:` comment or docstring, summarize concisely."""
+    for ln in buggy_code.splitlines():
+        s = ln.strip()
+        if s.startswith("# BUG:"):
+            return s.removeprefix("# BUG:").strip().rstrip("!")
+    return ""
+
+
+def _extract_visual_constants_summary(fixed_code: str) -> str:
+    """Summarize concrete numeric constants present in the gold implementation of a visual_code task."""
+    decs = re.findall(r'Decimal\("([^"]+)"\)', fixed_code)
+    uniq: list[str] = []
+    for d in decs:
+        if d not in ("0", "0.00", "0.01", "100") and d not in uniq:
+            uniq.append(d)
+    if uniq:
+        return ", ".join(uniq[:7])
+    return ""
+
+
+def _build_code_diagnosis_thought(
+    mutable_file: str,
+    buggy_code: str,
+    fixed_code: str,
+    test_obs: str,
+    task: VeriAgentTask,
+) -> str:
+    """Generate a concise, grounded diagnostic thought linking failure signal -> code fix."""
+    fail_sig = _extract_failure_summary(test_obs)
+    if task.family == "visual_code":
+        consts = _extract_visual_constants_summary(fixed_code)
+        if consts:
+            return (
+                f"Tests failed ({fail_sig}). Reading the attached specification image gives exact policy "
+                f"parameters ({consts}) and ordering/cap/discount rules that differ from `{mutable_file}`. "
+                f"Patching `{mutable_file}` to match the visual specification verbatim."
+            )
+        return (
+            f"Tests failed ({fail_sig}). Comparing `{mutable_file}` against the attached specification image "
+            "shows outdated rates/rules. Patching the implementation to match all visual policy rules."
+        )
+
+    bug_note = _extract_bug_comment(buggy_code)
+    if bug_note:
+        return (
+            f"Tests failed ({fail_sig}). Inspecting `{mutable_file}` and the test suite confirms the root cause: "
+            f"{bug_note}. Applying a targeted patch to satisfy all unit tests and formal invariants."
+        )
+    return (
+        f"Tests failed ({fail_sig}). Inspecting `{mutable_file}` and the unit tests reveals the logic defect; "
+        "applying the exact fix now."
+    )
+
+
+def _synthesize_partial_code(buggy: str, fixed: str, rng: random.Random) -> str | None:
+    """Create a realistic intermediate partial patch between `buggy` and `fixed` that
+    compiles cleanly as Python yet still violates at least one formal invariant."""
+    candidates: list[str] = []
+
+    # Strategy 1: Flip a comparison boundary in the changed region (`<=` <-> `<` or `>=` <-> `>`)
+    f_lines = fixed.splitlines()
+    b_lines_set = set(buggy.splitlines())
+    for idx, ln in enumerate(f_lines):
+        if ln in b_lines_set or ln.strip().startswith("#") or ln.strip().startswith('"""'):
+            continue
+        for src, dst in ((" <= ", " < "), (" >= ", " > "), (" > ", " >= "), (" < ", " <= ")):
+            if src in ln:
+                alt = list(f_lines)
+                alt[idx] = ln.replace(src, dst, 1)
+                cand = "\n".join(alt) + ("\n" if fixed.endswith("\n") else "")
+                if cand != buggy and cand != fixed:
+                    candidates.append(cand)
+                    break
+
+    # Strategy 2: Perturb one non-trivial Decimal("X.XX") constant in fixed code (super realistic on visual_code!)
+    dec_matches = [
+        m for m in re.finditer(r'Decimal\("(\d+(?:\.\d+)?)"\)', fixed)
+        if m.group(1) not in ("0", "0.00", "0.01", "100")
+    ]
+    if dec_matches:
+        m = rng.choice(dec_matches)
+        raw = m.group(1)
+        if "." in raw:
+            whole, frac = raw.split(".", 1)
+            bumped = f"{int(whole) + 1}.{frac}"
+        else:
+            bumped = str(int(raw) + 1)
+        cand = fixed[: m.start(1)] + bumped + fixed[m.end(1) :]
+        if cand != buggy and cand != fixed:
+            candidates.append(cand)
+
+    # Strategy 3: Drop a guard/adjustment line (e.g. `min(`, `max(`, or `if ` discount/cap block)
+    for idx, ln in enumerate(f_lines):
+        if ln in b_lines_set:
+            continue
+        if " = min(" in ln or " = max(" in ln:
+            # Comment out the cap/floor line as an incomplete first patch
+            indent = ln[: len(ln) - len(ln.lstrip())]
+            alt = list(f_lines)
+            alt[idx] = f"{indent}pass"
+            cand = "\n".join(alt) + ("\n" if fixed.endswith("\n") else "")
+            if cand != buggy and cand != fixed:
+                candidates.append(cand)
+                break
+
+    if not candidates:
+        return None
+    rng.shuffle(candidates)
+    for cand in candidates:
+        try:
+            compile(cand, "<partial>", "exec")
+            return cand
+        except SyntaxError:
+            continue
+    return None
+
+
+def _make_whitespace_mismatch(old_s: str) -> str:
+    """Create a realistic whitespace/blank-line mismatch on `old_s` (mimics common LLM patch miss)."""
+    lines = old_s.splitlines()
+    if len(lines) >= 2:
+        # Insert an extra blank line between line 0 and line 1 (exact failure seen on portfolio_rebalancer!)
+        return lines[0] + "\n\n" + "\n".join(lines[1:])
+    return "  " + old_s
+
+
+def _describe_doc_diff(cand: dict[str, Any], gold: dict[str, Any]) -> str:
+    """Describe the exact field discrepancy between initial candidate JSON and gold JSON."""
+    diffs: list[str] = []
+    c_tot = cand.get("totals") or {}
+    g_tot = gold.get("totals") or {}
+    for k in ("subtotal", "tax", "discount", "service_charge", "total"):
+        if c_tot.get(k) != g_tot.get(k):
+            diffs.append(f"totals.{k}: {c_tot.get(k)} -> {g_tot.get(k)}")
+    c_items = cand.get("items") or []
+    g_items = gold.get("items") or []
+    for idx, (ci, gi) in enumerate(zip(c_items, g_items)):
+        for k in ("qty", "unit_price", "line_total"):
+            if ci.get(k) != gi.get(k):
+                diffs.append(f"items[{idx}].{k}: {ci.get(k)} -> {gi.get(k)}")
+    if not diffs:
+        return "updated the flagged field to match the printed document image"
+    return "; ".join(diffs[:3])
 
 
 def synthesize_verified_trajectory(
@@ -98,14 +267,16 @@ def synthesize_verified_trajectory(
     # --- Branch A: Code or Visual-Code Tasks ---
     if task.formal_spec_code is not None:
         mutable_file = sorted(env.mutable_paths)[0]
+        test_files = sorted(p for p in env.read_only_files if p.endswith(".py"))
+        test_file = test_files[0] if test_files else None
 
-        # Optional active-vision crop_zoom on visual_code tasks
+        # Active-vision crop_zoom on visual_code: target bottom/middle where rates & policy notes live!
         if task.image is not None and use_crop_zoom:
-            region = rng.choice(["middle", "bottom", "top"])
+            region = rng.choice(["bottom", "middle"])
             take_step(
                 "crop_zoom",
                 {"region": region},
-                thought=f"I will zoom into the {region} band of the specification image to read the exact numbers clearly.",
+                thought=f"I will zoom into the {region} band of the specification image to verify the exact rates, caps, and policy notes.",
             )
 
         # Inspect source file
@@ -124,85 +295,219 @@ def synthesize_verified_trajectory(
             r_vf = take_step(
                 "verify_formal",
                 {},
-                thought="Let me run formal verification to confirm whether the specification is mathematically satisfiable.",
+                thought="Let me run formal verification to check whether the specification is mathematically satisfiable.",
             )
             ce_line = next(
-                (ln.strip("- ").strip() for ln in r_vf.observation_text.splitlines() if "CONTRADICTION" in ln or "UNSATISFIABLE" in ln),
+                (
+                    ln.strip("- ").strip()
+                    for ln in r_vf.observation_text.splitlines()
+                    if "CONTRADICTION" in ln or "UNSATISFIABLE" in ln
+                ),
                 "Specification constraints are mutually contradictory and unsatisfiable.",
             )
             take_step(
                 "escalate",
                 {
-                    "reason": "Formal verification proves the specification contains an unsatisfiable mathematical contradiction.",
+                    "reason": "Formal verification returned status: CONTRADICTION, proving the specification is mathematically unsatisfiable.",
                     "counterexample": ce_line,
                 },
-                thought="The formal verifier confirmed a hard contradiction; I must escalate rather than fabricate a workaround.",
+                thought="Formal verification returned `status: CONTRADICTION`, proving no valid implementation exists; escalating with the exact counterexample.",
             )
         else:
-            # Run tests first to see real failure signal
-            take_step(
-                "run_tests",
-                {},
-                thought="Let me run the unit tests to reproduce the failure before patching.",
-            )
-
+            buggy_code = task.files[mutable_file]
             fixed_code = task.gold_patches[mutable_file]
-            old_s, new_s = _minimal_diff_snippet(task.files[mutable_file], fixed_code)
+            old_s, new_s = _minimal_diff_snippet(buggy_code, fixed_code)
 
-            if inject_error_recovery:
-                # Realistic recovery scenario 1 or 2:
-                if rng.random() < 0.5:
-                    # Try an imprecise patch that returns PATCH_NO_MATCH, then recover with exact snippet
-                    take_step(
-                        "patch_file",
-                        {"path": mutable_file, "old_str": "def __nonexistent_line__():", "new_str": "pass"},
-                        thought="Let me apply a targeted patch to fix the buggy logic.",
+            # Decide trajectory mode while strictly staying within max_turns=8!
+            # Modes when inject_error_recovery=True:
+            #   - "two_step_ce" (65%): patch_1 (partial) -> verify_formal (FAILED + CE) -> diagnose CE -> patch_2 (fixed) -> verify_formal (PROVEN) -> submit
+            #   - "patch_no_match" (35%): patch_1 (whitespace miss -> PATCH_NO_MATCH) -> exact patch_2 -> run_tests -> verify_formal (PROVEN) -> submit
+            # Mode when inject_error_recovery=False:
+            #   - "clean_with_tests": run_tests -> read_file(test_file) (when turn budget permits) -> diagnose -> patch -> run_tests -> verify_formal -> submit
+            partial_code = _synthesize_partial_code(buggy_code, fixed_code, rng) if inject_error_recovery else None
+
+            if inject_error_recovery and partial_code is not None and rng.random() < 0.65:
+                # 2-Step Counterexample-Driven Iterative Repair (fits in 7-8 turns!)
+                # Turn budget check: already used 1 (code) or 2 (visual+crop) turns.
+                # Need: run_tests (if budget allows) + patch1 + verify_formal(FAIL) + patch2 + (run_tests if budget) + verify_formal(PROVEN) + submit = 6-7 turns.
+                test_obs = ""
+                if env.turns <= 1:
+                    r_t0 = take_step(
+                        "run_tests",
+                        {},
+                        thought="Let me run the unit tests to reproduce the failure before patching.",
                     )
-                    take_step(
-                        "patch_file",
-                        {"path": mutable_file, "old_str": old_s, "new_str": new_s},
-                        thought="My previous patch string did not match verbatim; applying the exact lines from the file.",
+                    test_obs = r_t0.observation_text
+
+                p1_old, p1_new = _minimal_diff_snippet(buggy_code, partial_code)
+                take_step(
+                    "patch_file",
+                    {"path": mutable_file, "old_str": p1_old, "new_str": p1_new},
+                    thought=f"Applying an initial fix to `{mutable_file}` based on the specification, then verifying formally.",
+                )
+                r_vf1 = take_step(
+                    "verify_formal",
+                    {},
+                    thought="Let me run formal verification to check if all invariants pass or if any edge-case bug remains.",
+                )
+                if env.last_verification is not None and env.last_verification.passed:
+                    # Partial patch slipped past randomized fuzzing; run unit tests to catch boundary bug!
+                    r_t_chk = take_step(
+                        "run_tests",
+                        {},
+                        thought="Formal fuzzing passed, let me run the unit tests to verify boundary edge cases.",
                     )
+                    if 'status="ok"' in r_t_chk.observation_text and env.last_verification.certificate is not None:
+                        pid = env.last_verification.certificate.proof_id
+                        take_step(
+                            "submit_solution",
+                            {"summary": f"Patched `{mutable_file}`; all tests and formal invariants are proven.", "proof_id": pid},
+                            thought=f"Unit tests and formal verification both succeeded (`{pid}`). Submitting.",
+                        )
+                    else:
+                        ce_sig = _extract_failure_summary(r_t_chk.observation_text)
+                        p2_old, p2_new = _minimal_diff_snippet(env.files[mutable_file], fixed_code)
+                        take_step(
+                            "patch_file",
+                            {"path": mutable_file, "old_str": p2_old, "new_str": p2_new},
+                            thought=f"Unit tests caught a boundary edge-case bug ({ce_sig}); fixing `{mutable_file}` now.",
+                        )
+                        take_step(
+                            "verify_formal",
+                            {},
+                            thought="Re-running formal verification after the boundary fix to obtain a fresh proof_id.",
+                        )
+                        if env.last_verification is None or env.last_verification.certificate is None:
+                            return None
+                        pid = env.last_verification.certificate.proof_id
+                        take_step(
+                            "submit_solution",
+                            {"summary": f"Patched `{mutable_file}` after catching boundary test failure; all axioms proven.", "proof_id": pid},
+                            thought=f"Formal verification succeeded with `{pid}`. Submitting the verified solution.",
+                        )
                 else:
-                    # Run verify_formal BEFORE fixing to inspect exact formal counterexample, then patch!
+                    ce_sig = _extract_failure_summary(r_vf1.observation_text)
+                    p2_old, p2_new = _minimal_diff_snippet(env.files[mutable_file], fixed_code)
+                    take_step(
+                        "patch_file",
+                        {"path": mutable_file, "old_str": p2_old, "new_str": p2_new},
+                        thought=(
+                            f"Formal verification returned `status: FAILED` (this is a remaining code bug, NOT a "
+                            f"CONTRADICTION — I must NOT submit without a PROOF ID or escalate). The counterexample "
+                            f"shows: {ce_sig}. Patching `{mutable_file}` to resolve this exact edge case."
+                        ),
+                    )
+                    if env.turns <= 5:
+                        take_step(
+                            "run_tests",
+                            {},
+                            thought="Let me re-run unit tests to confirm the second patch passes.",
+                        )
                     take_step(
                         "verify_formal",
                         {},
-                        thought="Let me run formal verification to see the exact violated invariant counterexample.",
+                        thought="Now re-running formal verification to prove all invariants and obtain a valid proof_id.",
                     )
+                    if env.last_verification is None or env.last_verification.certificate is None:
+                        return None
+                    pid = env.last_verification.certificate.proof_id
                     take_step(
-                        "patch_file",
-                        {"path": mutable_file, "old_str": old_s, "new_str": new_s},
-                        thought="The formal counterexample pinpoints the root cause; patching the implementation now.",
+                        "submit_solution",
+                        {
+                            "summary": f"Iteratively patched `{mutable_file}` using formal counterexample feedback; all axioms proven.",
+                            "proof_id": pid,
+                        },
+                        thought=f"Formal verification succeeded with `{pid}`. Submitting the verified solution.",
                     )
-            else:
+
+            elif inject_error_recovery:
+                # Realistic whitespace/blank-line PATCH_NO_MATCH recovery (7-8 turns)
+                r_t0 = take_step(
+                    "run_tests",
+                    {},
+                    thought="Let me run the unit tests to reproduce the failure before patching.",
+                )
+                bad_old = _make_whitespace_mismatch(old_s)
+                if bad_old == old_s or buggy_code.count(bad_old) != 0:
+                    bad_old = "    " + old_s
+                diag = _build_code_diagnosis_thought(mutable_file, buggy_code, fixed_code, r_t0.observation_text, task)
+                take_step(
+                    "patch_file",
+                    {"path": mutable_file, "old_str": bad_old, "new_str": new_s},
+                    thought=diag,
+                )
                 take_step(
                     "patch_file",
                     {"path": mutable_file, "old_str": old_s, "new_str": new_s},
-                    thought="I have identified the root cause; applying the exact fix now.",
+                    thought=(
+                        f"`patch_file` returned `PATCH_NO_MATCH` due to mismatched blank lines/indentation. "
+                        f"Copying the exact verbatim lines from `read_file` for `{mutable_file}` now."
+                    ),
                 )
-
-            take_step(
-                "run_tests",
-                {},
-                thought="Let me re-run the unit tests to confirm the fix passes.",
-            )
-            take_step(
-                "verify_formal",
-                {},
-                thought="Unit tests pass. Now running formal verification to prove all invariants and obtain a proof_id.",
-            )
-            if env.last_verification is None or env.last_verification.certificate is None:
-                return None
-            proof_id = env.last_verification.certificate.proof_id
-            take_step(
-                "submit_solution",
-                {
-                    "summary": f"Patched `{mutable_file}`; all unit tests and formal verification axioms are proven.",
-                    "proof_id": proof_id,
-                },
-                thought=f"Formal verification succeeded with `{proof_id}`. Submitting the verified solution.",
-            )
+                if env.turns <= 5:
+                    take_step(
+                        "run_tests",
+                        {},
+                        thought="Let me re-run the unit tests to confirm the fix passes.",
+                    )
+                take_step(
+                    "verify_formal",
+                    {},
+                    thought="Running formal verification to prove all invariants and obtain a proof_id.",
+                )
+                if env.last_verification is None or env.last_verification.certificate is None:
+                    return None
+                pid = env.last_verification.certificate.proof_id
+                take_step(
+                    "submit_solution",
+                    {
+                        "summary": f"Patched `{mutable_file}`; all unit tests and formal verification axioms are proven.",
+                        "proof_id": pid,
+                    },
+                    thought=f"Formal verification succeeded with `{pid}`. Submitting the verified solution.",
+                )
+            else:
+                # Clean grounded workflow: run_tests -> read_file(test_file) -> grounded diagnosis -> patch -> test -> verify -> submit
+                r_t0 = take_step(
+                    "run_tests",
+                    {},
+                    thought="Let me run the unit tests to reproduce the failure before patching.",
+                )
+                # Read the test file on ~70% of clean trajectories when turn budget allows (<= 2 turns used so far)
+                if test_file is not None and env.turns <= 2 and rng.random() < 0.70:
+                    take_step(
+                        "read_file",
+                        {"path": test_file},
+                        thought=f"Let me inspect `{test_file}` to see the exact test assertions, argument types, and expected outputs.",
+                    )
+                diag = _build_code_diagnosis_thought(mutable_file, buggy_code, fixed_code, r_t0.observation_text, task)
+                take_step(
+                    "patch_file",
+                    {"path": mutable_file, "old_str": old_s, "new_str": new_s},
+                    thought=diag,
+                )
+                if env.turns <= 5:
+                    take_step(
+                        "run_tests",
+                        {},
+                        thought="Let me re-run the unit tests to confirm the fix passes.",
+                    )
+                take_step(
+                    "verify_formal",
+                    {},
+                    thought="Unit tests pass. Now running formal verification to prove all invariants and obtain a proof_id.",
+                )
+                if env.last_verification is None or env.last_verification.certificate is None:
+                    return None
+                pid = env.last_verification.certificate.proof_id
+                take_step(
+                    "submit_solution",
+                    {
+                        "summary": f"Patched `{mutable_file}`; all unit tests and formal verification axioms are proven.",
+                        "proof_id": pid,
+                    },
+                    thought=f"Formal verification succeeded with `{pid}`. Submitting the verified solution.",
+                )
 
     # --- Branch B: Real-World Multimodal Document Audit Tasks ---
     elif task.gold_doc is not None:
@@ -213,16 +518,25 @@ def synthesize_verified_trajectory(
                 thought="Let me verify the candidate JSON first to localize any arithmetic or accounting invariant failure.",
             )
             if use_crop_zoom and task.image is not None:
-                region = "bottom" if "TOTAL_EQ" in r_vf0.observation_text else rng.choice(["middle", "bottom", "top"])
+                if "TOTAL_EQ" in r_vf0.observation_text or "SUBTOTAL" in r_vf0.observation_text:
+                    region = "bottom"
+                elif "LINE_TOTAL" in r_vf0.observation_text:
+                    region = "middle"
+                else:
+                    region = rng.choice(["middle", "bottom"])
                 take_step(
                     "crop_zoom",
                     {"region": region},
-                    thought=f"The verifier flagged a discrepancy; zooming into the {region} region of the document image to inspect the true value.",
+                    thought=f"The verifier flagged a discrepancy; zooming into the {region} region to read the exact printed numbers from the image.",
                 )
+            diff_desc = _describe_doc_diff(task.initial_doc_candidate, task.gold_doc)
             take_step(
                 "verify_formal",
                 {"payload": task.gold_doc},
-                thought="I corrected the flagged value from the image; running formal verification to obtain a proof_id.",
+                thought=(
+                    f"Checking the printed document image confirms the true values ({diff_desc}); "
+                    "updating only the image-verified field(s) rather than altering accurate fields, then verifying formally."
+                ),
             )
         else:
             if use_crop_zoom and task.image is not None:
@@ -230,12 +544,12 @@ def synthesize_verified_trajectory(
                 take_step(
                     "crop_zoom",
                     {"region": region},
-                    thought=f"Let me zoom into the {region} region to read the line items and totals accurately.",
+                    thought=f"Let me zoom into the {region} region to read the printed line items and totals accurately.",
                 )
             take_step(
                 "verify_formal",
                 {"payload": task.gold_doc},
-                thought="I have extracted the structured items and totals; verifying all formal invariants now.",
+                thought="I have extracted the structured line items and totals directly from the image; verifying all formal invariants now.",
             )
 
         if env.last_verification is None or env.last_verification.certificate is None:
@@ -258,7 +572,7 @@ def synthesize_verified_trajectory(
         return None
 
     # Drop the trailing user tool_response after terminal submit_solution / escalate so
-    # the conversation ends cleanly on the final assistant turn!
+    # the conversation ends cleanly on the final assistant turn.
     if messages and messages[-1]["role"] == "user":
         messages.pop()
 

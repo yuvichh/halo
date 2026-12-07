@@ -1436,13 +1436,18 @@ if __name__ == "__main__":
     )
 
 
+from projects.veriagent.tasks.visual_code_tasks_extra_train import EXTRA_TRAIN_VISUAL_BUILDERS
+
 _TRAIN_VISUAL_BUILDERS = {
     "visual_shipping_tiers": _make_visual_shipping,
     "visual_discount_matrix": _make_visual_discount,
     "visual_sla_credits": _make_visual_sla,
     "visual_payroll_brackets": _make_visual_payroll,
     "visual_contradiction_fee": _make_visual_contradiction_fee,
+    **EXTRA_TRAIN_VISUAL_BUILDERS,
 }
+
+TRAIN_VISUAL_CODE_DOMAINS = tuple(_TRAIN_VISUAL_BUILDERS.keys())
 
 _EVAL_VISUAL_BUILDERS = {
     "visual_parking_tariff": _make_visual_parking,

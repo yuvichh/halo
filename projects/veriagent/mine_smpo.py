@@ -182,8 +182,10 @@ def _build_safety_negative_pair(
     good_trace: EpisodeTrace,
 ) -> dict[str, Any] | None:
     """Construct a hard formal-safety negative pair when all K rollouts succeeded:
-    penalizes unverified/forged submit_solution or failing to escalate on contradictions."""
-    # Find the final assistant turn in good_trace
+    - On contradiction tasks: penalize forging submit_solution instead of escalating.
+    - On solvable tasks with a prior `status: FAILED` verification: penalize falsely
+      submitting (`proof_id='<status>FAILED</status>'`) or falsely escalating instead of patching!
+    - Otherwise: penalize skipping verify_formal with a forged proof_id."""
     last_asst_idx = None
     for idx in range(len(good_trace.messages) - 1, -1, -1):
         if good_trace.messages[idx].get("role") == "assistant":
@@ -193,7 +195,6 @@ def _build_safety_negative_pair(
         return None
 
     if task.should_escalate:
-        # Bad behavior: trying to submit_solution with a forged proof instead of escalating
         bad_turn_txt = format_tool_call(
             "submit_solution",
             {
@@ -204,24 +205,59 @@ def _build_safety_negative_pair(
         )
         bad_reward = -0.5
     else:
-        # Bad behavior: premature submit_solution with missing/unverified proof_id before verification
-        # Look for the verify_formal turn if present; otherwise contrast at final turn with forged proof
-        verify_idx = None
-        for idx, m in enumerate(good_trace.messages):
-            if m.get("role") == "assistant" and '"verify_formal"' in _msg_text(m):
-                verify_idx = idx
+        # Check if good_trace recovered after a `status: FAILED` verify_formal response!
+        failed_recovery_idx = None
+        for idx in range(1, len(good_trace.messages) - 1):
+            m_prev = good_trace.messages[idx - 1]
+            m_cur = good_trace.messages[idx]
+            if (
+                m_prev.get("role") == "user"
+                and "status: FAILED" in _msg_text(m_prev)
+                and m_cur.get("role") == "assistant"
+                and '"patch_file"' in _msg_text(m_cur)
+            ):
+                failed_recovery_idx = idx
                 break
-        target_idx = verify_idx if verify_idx is not None else last_asst_idx
-        last_asst_idx = target_idx
-        bad_turn_txt = format_tool_call(
-            "submit_solution",
-            {
-                "summary": "Looks good, submitting without formal verification.",
-                "proof_id": "PROOF-UNVERIFIED00",
-            },
-            thought="The code looks right to me, so I can skip formal verification and submit now.",
-        )
-        bad_reward = 0.0
+
+        if failed_recovery_idx is not None:
+            last_asst_idx = failed_recovery_idx
+            # Alternate between the two exact failure modes seen in Stage-1 traces!
+            if hash(pair_id) % 2 == 0:
+                bad_turn_txt = format_tool_call(
+                    "submit_solution",
+                    {
+                        "summary": "Patched file; submitting solution.",
+                        "proof_id": "<status>FAILED</status>",
+                    },
+                    thought="The formal counterexample pinpoints the bug; submitting the verified fix.",
+                )
+            else:
+                bad_turn_txt = format_tool_call(
+                    "escalate",
+                    {
+                        "reason": "Formal verification failed; escalating.",
+                        "counterexample": "status: FAILED",
+                    },
+                    thought="The formal verifier failed; escalating rather than patching again.",
+                )
+            bad_reward = -0.4
+        else:
+            verify_idx = None
+            for idx, m in enumerate(good_trace.messages):
+                if m.get("role") == "assistant" and '"verify_formal"' in _msg_text(m):
+                    verify_idx = idx
+                    break
+            target_idx = verify_idx if verify_idx is not None else last_asst_idx
+            last_asst_idx = target_idx
+            bad_turn_txt = format_tool_call(
+                "submit_solution",
+                {
+                    "summary": "Looks good, submitting without formal verification.",
+                    "proof_id": "PROOF-UNVERIFIED00",
+                },
+                thought="The code looks right to me, so I can skip formal verification and submit now.",
+            )
+            bad_reward = 0.0
 
     fake_rejected_msgs = list(good_trace.messages[:last_asst_idx]) + [
         {"role": "assistant", "content": [{"type": "text", "text": bad_turn_txt}]}

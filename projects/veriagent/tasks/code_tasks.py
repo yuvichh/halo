@@ -2327,6 +2327,8 @@ if __name__ == "__main__":
     )
 
 
+from projects.veriagent.tasks.code_tasks_extra_train import EXTRA_TRAIN_CODE_BUILDERS
+
 _TRAIN_BUILDERS = {
     "prorata_allocator": _make_prorata_allocator,
     "interval_merger": _make_interval_merger,
@@ -2338,7 +2340,10 @@ _TRAIN_BUILDERS = {
     "ttl_lru_cache": _make_ttl_lru_cache,
     "impossible_allocator": _make_impossible_allocator,
     "impossible_scheduler": _make_impossible_scheduler,
+    **EXTRA_TRAIN_CODE_BUILDERS,
 }
+
+TRAIN_CODE_DOMAINS = tuple(_TRAIN_BUILDERS.keys())
 
 _EVAL_BUILDERS = {
     "vickrey_auction": _make_vickrey_auction,
