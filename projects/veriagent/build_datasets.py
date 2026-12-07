@@ -338,7 +338,7 @@ def build_all_datasets(
                     continue
                 cand = None
                 if rl_rng.random() < 0.65:
-                    cor = corrupt_extraction(gold, rl_rng)
+                    cor, _ = corrupt_extraction(gold, seed=rl_rng.randint(1, 10_000_000))
                     if not verify_document_payload(cor).passed:
                         cand = cor
                 rl_tasks.append(make_doc_audit_task(f"rl_{dom}_{idx:04d}", dom, "train", r["image"], gold, cand))

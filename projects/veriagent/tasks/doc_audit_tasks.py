@@ -102,7 +102,7 @@ def build_real_doc_audit_tasks(
             continue
         cand = None
         if rng.random() < corrupt_fraction:
-            corrupted = corrupt_extraction(gold, rng)
+            corrupted, _ = corrupt_extraction(gold, seed=rng.randint(1, 10_000_000))
             if not verify_document_payload(corrupted, enforce_defaults=True).passed:
                 cand = corrupted
         tasks.append(
@@ -131,7 +131,7 @@ def build_real_doc_audit_tasks(
             continue
         cand = None
         if rng.random() < corrupt_fraction:
-            corrupted = corrupt_extraction(gold, rng)
+            corrupted, _ = corrupt_extraction(gold, seed=rng.randint(1, 10_000_000))
             if not verify_document_payload(corrupted, enforce_defaults=True).passed:
                 cand = corrupted
         tasks.append(
