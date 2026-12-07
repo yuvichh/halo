@@ -104,9 +104,14 @@ def _generate_subbatch(
     if has_images:
         inputs = processor(text=texts, images=row_images, padding=True, return_tensors="pt").to(model.device)
     else:
-        inputs = processor.tokenizer(texts, padding=True, return_tensors="pt", add_special_tokens=False).to(
-            model.device
-        )
+        inputs = processor.tokenizer(
+            texts,
+            padding=True,
+            truncation=True,
+            max_length=8192,
+            return_tensors="pt",
+            add_special_tokens=False,
+        ).to(model.device)
 
     prompt_len = inputs["input_ids"].shape[1]
     t0 = time.perf_counter()
@@ -133,6 +138,9 @@ def _generate_subbatch(
         n_tok = int(((new_ids != pad_id) & (new_ids != eos_id)).sum().item()) + 1
         decoded = _strip_gemma_channel(processor.tokenizer.decode(new_ids, skip_special_tokens=True))
         results.append((decoded, n_tok, per_item_s))
+    del inputs, out_ids
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
     return results
 
 

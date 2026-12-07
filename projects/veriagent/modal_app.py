@@ -163,7 +163,6 @@ def smoke_sft() -> str:
     timeout=3 * 3600,
 )
 def train_sft(
-    dataset: str = "/mnt/halo/veriagent/data/parquet/sft_train.parquet",
     num_train_epochs: float = 2.0,
     learning_rate: float = 1e-4,
     max_steps: int = -1,
@@ -175,7 +174,6 @@ def train_sft(
         "python",
         "scripts/training/sft.py",
         "projects/veriagent/configs/sft_gemma4_e2b_veriagent.yaml",
-        f"--dataset={dataset}",
         f"--num_train_epochs={num_train_epochs}",
         f"--learning_rate={learning_rate}",
         f"--output_dir={output_dir}",
@@ -257,7 +255,6 @@ def mine_smpo(
 )
 def train_smpo(
     model_name_or_path: str = "/mnt/halo/veriagent/checkpoints/veriagent-gemma4-e2b-sft-merged",
-    dataset: str = "/mnt/halo/veriagent/smpo/smpo_train.parquet",
     num_train_epochs: float = 3.0,
     learning_rate: float = 3e-5,
     beta: float = 1.0,
@@ -272,7 +269,6 @@ def train_smpo(
             "scripts/training/preference/smpo.py",
             "projects/veriagent/configs/smpo_gemma4_e2b_veriagent.yaml",
             f"--model_name_or_path={model_name_or_path}",
-            f"--dataset={dataset}",
             f"--num_train_epochs={num_train_epochs}",
             f"--learning_rate={learning_rate}",
             f"--beta={beta}",

@@ -98,12 +98,17 @@ class VerificationReport:
         if self.localized_faults:
             lines.append("localized_blame:")
             for lf in self.localized_faults[:6]:
-                lines.append(f"  - {lf}")
+                s = str(lf)
+                lines.append(f"  - {s[:400] + '...[truncated]' if len(s) > 400 else s}")
         if self.diagnostics:
             lines.append("counterexamples:")
             for d in self.diagnostics[:10]:
-                lines.append(f"  - {d}")
-        return "\n".join(lines)
+                s = str(d)
+                lines.append(f"  - {s[:400] + '...[truncated]' if len(s) > 400 else s}")
+        out = "\n".join(lines)
+        if len(out) > 3200:
+            out = out[:3180] + "\n...[truncated]"
+        return out
 
 
 def compute_workspace_hash(files: dict[str, str]) -> str:

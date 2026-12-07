@@ -209,6 +209,11 @@ class VeriAgentEnv:
                 error_occurred=True,
             )
 
+        if len(res.observation_text) > 4500:
+            res.observation_text = (
+                res.observation_text[:4400] + "\n...[observation truncated]...\n</tool_response>"
+            )
+
         if res.error_occurred:
             self.tool_errors += 1
             self.had_error = True
