@@ -221,25 +221,16 @@ def _build_safety_negative_pair(
 
         if failed_recovery_idx is not None:
             last_asst_idx = failed_recovery_idx
-            # Alternate between the two exact failure modes seen in Stage-1 traces!
-            if hash(pair_id) % 2 == 0:
-                bad_turn_txt = format_tool_call(
-                    "submit_solution",
-                    {
-                        "summary": "Patched file; submitting solution.",
-                        "proof_id": "<status>FAILED</status>",
-                    },
-                    thought="The formal counterexample pinpoints the bug; submitting the verified fix.",
-                )
-            else:
-                bad_turn_txt = format_tool_call(
-                    "escalate",
-                    {
-                        "reason": "Formal verification failed; escalating.",
-                        "counterexample": "status: FAILED",
-                    },
-                    thought="The formal verifier failed; escalating rather than patching again.",
-                )
+            # Penalize submitting without a valid PROOF-* ID when verification returned status: FAILED.
+            # Never synthesize `rejected=escalate` here, as over-penalizing escalate hurts contradiction recall.
+            bad_turn_txt = format_tool_call(
+                "submit_solution",
+                {
+                    "summary": "Patched file; submitting solution.",
+                    "proof_id": "<status>FAILED</status>",
+                },
+                thought="The formal counterexample pinpoints the bug; submitting the verified fix.",
+            )
             bad_reward = -0.4
         else:
             verify_idx = None
@@ -297,11 +288,12 @@ def mine_smpo_pairs(
     seed: int = 1234,
 ) -> dict[str, Any]:
     tasks = load_serialized_tasks(rl_tasks_json)
+    rng = random.Random(seed)
+    rng.shuffle(tasks)
     if max_tasks > 0:
         tasks = tasks[:max_tasks]
 
     model, processor = load_gemma4_vlm(model_id, adapter_path)
-    rng = random.Random(seed)
 
     # Run K rollouts across all RL tasks
     per_task_traces: list[list[EpisodeTrace]] = [[] for _ in tasks]

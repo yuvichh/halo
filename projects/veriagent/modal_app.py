@@ -216,7 +216,7 @@ def merge_adapter(
     image=gpu_image,
     gpu="H100",
     volumes={"/mnt/halo": volume},
-    timeout=2 * 3600,
+    timeout=3 * 3600,
 )
 def mine_smpo(
     model_id: str = "google/gemma-4-E2B-it",

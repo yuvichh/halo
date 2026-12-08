@@ -105,6 +105,44 @@ def _extract_visual_constants_summary(fixed_code: str) -> str:
     return ""
 
 
+def _extract_docstring_contract(code: str) -> str:
+    """Extract a compact 1-line summary of the function/class docstring from the source file."""
+    m = re.search(r'"""(.*?)"""', code, flags=re.DOTALL)
+    if not m:
+        return ""
+    lines = [ln.strip(" -*\t") for ln in m.group(1).splitlines() if ln.strip()]
+    if not lines:
+        return ""
+    return " ; ".join(lines[:4])[:260]
+
+
+def _extract_changed_ops_hint(fixed_code: str, buggy_code: str) -> str:
+    """Extract concise structural code-plan clues from the task's own gold diff (train tasks only)."""
+    buggy_set = set(buggy_code.splitlines())
+    added = [
+        ln.strip()
+        for ln in fixed_code.splitlines()
+        if ln not in buggy_set and ln.strip() and not ln.strip().startswith("#")
+    ]
+    if not added:
+        return ""
+    hints: list[str] = []
+    joined = "\n".join(added)
+    if "min(" in joined or "max(" in joined:
+        hints.append("apply exact boundary clamping/marginal slicing with min/max")
+    if "quantize(" in joined or "ROUND_HALF_UP" in joined:
+        hints.append("round with exact Decimal HALF_UP to cents")
+    if "sorted(" in joined or ".sort(" in joined:
+        hints.append("use deterministic sort key and tie-breaking")
+    if "raise ValueError" in joined:
+        hints.append("validate invalid/negative inputs with ValueError")
+    if "for " in joined and ("if " in joined or "elif " in joined):
+        hints.append("handle all branch/precedence conditions across the full loop before returning")
+    if not hints:
+        hints.append("update the defective calculation/control flow directly")
+    return ", ".join(hints[:3])
+
+
 def _build_code_diagnosis_thought(
     mutable_file: str,
     buggy_code: str,
@@ -112,36 +150,44 @@ def _build_code_diagnosis_thought(
     test_obs: str,
     task: VeriAgentTask,
 ) -> str:
-    """Generate a concise, grounded diagnostic thought linking failure signal -> code fix."""
+    """Generate a concise, grounded step-by-step diagnostic & implementation plan linking
+    failure signal + docstring/visual contract -> exact code fix."""
     fail_sig = _extract_failure_summary(test_obs)
+    contract = _extract_docstring_contract(buggy_code)
+    plan_hint = _extract_changed_ops_hint(fixed_code, buggy_code)
+
     if task.family == "visual_code":
         consts = _extract_visual_constants_summary(fixed_code)
         if consts:
             return (
-                f"Tests failed ({fail_sig}). Reading the attached specification image gives exact policy "
-                f"parameters ({consts}) and ordering/cap/discount rules that differ from `{mutable_file}`. "
-                f"Patching `{mutable_file}` to match the visual specification verbatim."
+                f"Tests failed ({fail_sig}). From the attached specification image, the exact policy parameters are "
+                f"({consts}). Plan for `{mutable_file}`: {plan_hint}, matching every tier/cap/discount rule and "
+                f"ordering from the image verbatim. Applying the complete fix now."
             )
         return (
             f"Tests failed ({fail_sig}). Comparing `{mutable_file}` against the attached specification image "
-            "shows outdated rates/rules. Patching the implementation to match all visual policy rules."
+            f"shows outdated rates/rules. Plan: {plan_hint}. Applying the complete fix now."
         )
 
     bug_note = _extract_bug_comment(buggy_code)
+    parts = [f"Tests failed ({fail_sig})."]
+    if contract:
+        parts.append(f"Contract: {contract}.")
     if bug_note:
-        return (
-            f"Tests failed ({fail_sig}). Inspecting `{mutable_file}` and the test suite confirms the root cause: "
-            f"{bug_note}. Applying a targeted patch to satisfy all unit tests and formal invariants."
-        )
-    return (
-        f"Tests failed ({fail_sig}). Inspecting `{mutable_file}` and the unit tests reveals the logic defect; "
-        "applying the exact fix now."
-    )
+        parts.append(f"Root cause in `{mutable_file}`: {bug_note}.")
+    if plan_hint:
+        parts.append(f"Fix plan: {plan_hint}.")
+    parts.append("Applying the complete, clean patch now (no placeholder `pass` statements).")
+    return " ".join(parts)
 
 
 def _synthesize_partial_code(buggy: str, fixed: str, rng: random.Random) -> str | None:
     """Create a realistic intermediate partial patch between `buggy` and `fixed` that
-    compiles cleanly as Python yet still violates at least one formal invariant."""
+    compiles cleanly as Python yet still violates at least one formal invariant.
+
+    IMPORTANT (v3): Never replace logic with `pass` — only use realistic boundary-operator
+    or off-by-one numeric constant slips so the model never learns to emit `pass` stubs.
+    """
     candidates: list[str] = []
 
     # Strategy 1: Flip a comparison boundary in the changed region (`<=` <-> `<` or `>=` <-> `>`)
@@ -159,7 +205,7 @@ def _synthesize_partial_code(buggy: str, fixed: str, rng: random.Random) -> str 
                     candidates.append(cand)
                     break
 
-    # Strategy 2: Perturb one non-trivial Decimal("X.XX") constant in fixed code (super realistic on visual_code!)
+    # Strategy 2: Perturb one non-trivial Decimal("X.XX") constant in fixed code (realistic on visual_code)
     dec_matches = [
         m for m in re.finditer(r'Decimal\("(\d+(?:\.\d+)?)"\)', fixed)
         if m.group(1) not in ("0", "0.00", "0.01", "100")
@@ -175,20 +221,6 @@ def _synthesize_partial_code(buggy: str, fixed: str, rng: random.Random) -> str 
         cand = fixed[: m.start(1)] + bumped + fixed[m.end(1) :]
         if cand != buggy and cand != fixed:
             candidates.append(cand)
-
-    # Strategy 3: Drop a guard/adjustment line (e.g. `min(`, `max(`, or `if ` discount/cap block)
-    for idx, ln in enumerate(f_lines):
-        if ln in b_lines_set:
-            continue
-        if " = min(" in ln or " = max(" in ln:
-            # Comment out the cap/floor line as an incomplete first patch
-            indent = ln[: len(ln) - len(ln.lstrip())]
-            alt = list(f_lines)
-            alt[idx] = f"{indent}pass"
-            cand = "\n".join(alt) + ("\n" if fixed.endswith("\n") else "")
-            if cand != buggy and cand != fixed:
-                candidates.append(cand)
-                break
 
     if not candidates:
         return None
@@ -206,7 +238,6 @@ def _make_whitespace_mismatch(old_s: str) -> str:
     """Create a realistic whitespace/blank-line mismatch on `old_s` (mimics common LLM patch miss)."""
     lines = old_s.splitlines()
     if len(lines) >= 2:
-        # Insert an extra blank line between line 0 and line 1 (exact failure seen on portfolio_rebalancer!)
         return lines[0] + "\n\n" + "\n".join(lines[1:])
     return "  " + old_s
 
@@ -473,8 +504,8 @@ def synthesize_verified_trajectory(
                     {},
                     thought="Let me run the unit tests to reproduce the failure before patching.",
                 )
-                # Read the test file on ~70% of clean trajectories when turn budget allows (<= 2 turns used so far)
-                if test_file is not None and env.turns <= 2 and rng.random() < 0.70:
+                # Read the test file on ~70% of clean trajectories when turn budget allows (<= 3 turns used -> 7 total!)
+                if test_file is not None and env.turns <= 3 and rng.random() < 0.70:
                     take_step(
                         "read_file",
                         {"path": test_file},
@@ -490,12 +521,12 @@ def synthesize_verified_trajectory(
                     take_step(
                         "run_tests",
                         {},
-                        thought="Let me re-run the unit tests to confirm the fix passes.",
+                        thought="Let me re-run the unit tests to confirm every assertion passes before formal verification.",
                     )
                 take_step(
                     "verify_formal",
                     {},
-                    thought="Unit tests pass. Now running formal verification to prove all invariants and obtain a proof_id.",
+                    thought="All unit tests pass. Now running formal verification to prove all invariants and obtain a proof_id.",
                 )
                 if env.last_verification is None or env.last_verification.certificate is None:
                     return None

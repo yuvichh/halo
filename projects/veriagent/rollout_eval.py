@@ -21,6 +21,7 @@ import sys
 import tempfile
 import time
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -139,8 +140,6 @@ def _generate_subbatch(
         decoded = _strip_gemma_channel(processor.tokenizer.decode(new_ids, skip_special_tokens=True))
         results.append((decoded, n_tok, per_item_s))
     del inputs, out_ids
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
     return results
 
 
@@ -261,11 +260,18 @@ def run_batched_episodes(
                 temperature=temperature,
             )
 
-            for i, (asst_text, n_tok, lat_s) in zip(active, preds, strict=True):
+            with ThreadPoolExecutor(max_workers=min(16, max(1, len(active)))) as pool:
+                step_results = list(
+                    pool.map(
+                        lambda pair: envs[pair[0]].step(pair[1][0]),
+                        zip(active, preds, strict=True),
+                    )
+                )
+
+            for i, (asst_text, n_tok, lat_s), res in zip(active, preds, step_results, strict=True):
                 total_toks[i] += n_tok
                 total_lats[i] += lat_s
                 histories[i].append({"role": "assistant", "content": [{"type": "text", "text": asst_text}]})
-                res = envs[i].step(asst_text)
                 turn_logs[i].append(
                     {
                         "turn": envs[i].turns,
@@ -291,8 +297,10 @@ def run_batched_episodes(
                             {"role": "user", "content": [{"type": "text", "text": res.observation_text}]}
                         )
 
-        for i, t in enumerate(chunk):
-            grade = envs[i].grade_episode()
+        with ThreadPoolExecutor(max_workers=min(16, max(1, len(chunk)))) as pool:
+            grades = list(pool.map(lambda env: env.grade_episode(), envs))
+
+        for i, (t, grade) in enumerate(zip(chunk, grades, strict=True)):
             traces.append(
                 EpisodeTrace(
                     task=t,
@@ -500,10 +508,18 @@ def eval_mbpp_non_regression(
         outs = generate_agent_turns_batch(
             model, processor, histories, imgs, seed=seed + start, max_new_tokens=384, temperature=0.0
         )
-        for row, (pred, _, _) in zip(chunk, outs, strict=True):
-            code = _extract_python_code(pred)
-            if _run_mbpp_test(code, list(row.get("test_list") or []), list(row.get("test_imports") or [])):
-                hits += 1
+        with ThreadPoolExecutor(max_workers=min(16, max(1, len(chunk)))) as pool:
+            passed_flags = list(
+                pool.map(
+                    lambda pair: _run_mbpp_test(
+                        _extract_python_code(pair[1][0]),
+                        list(pair[0].get("test_list") or []),
+                        list(pair[0].get("test_imports") or []),
+                    ),
+                    zip(chunk, outs, strict=True),
+                )
+            )
+        hits += sum(1 for ok in passed_flags if ok)
     acc = hits / len(ds) if len(ds) else 0.0
     return {"dataset": "google-research-datasets/mbpp(sanitized)@test", "n": len(ds), "pass_at_1": round(acc, 4)}
 
@@ -624,8 +640,16 @@ def evaluate_model(
                     }
                 )
 
-    chartqa_res = eval_chartqa_non_regression(model, processor, n_samples=chartqa_n, seed=seeds[0]) if chartqa_n > 0 else None
-    mbpp_res = eval_mbpp_non_regression(model, processor, n_samples=mbpp_n, seed=seeds[0]) if mbpp_n > 0 else None
+    chartqa_res = (
+        eval_chartqa_non_regression(model, processor, n_samples=chartqa_n, seed=seeds[0], batch_size=batch_size)
+        if chartqa_n > 0
+        else None
+    )
+    mbpp_res = (
+        eval_mbpp_non_regression(model, processor, n_samples=mbpp_n, seed=seeds[0], batch_size=batch_size)
+        if mbpp_n > 0
+        else None
+    )
 
     result = {
         "model_id": model_id,
