@@ -87,7 +87,9 @@ train_image = (
 vllm_image = (
     modal.Image.from_registry("public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0")
     .entrypoint([])
+    .cmd([])
     .run_commands(
+        "ln -sf $(which python3) /usr/local/bin/python && "
         f"python3 -m pip install --no-cache-dir 'modal=={modal.__version__}' "
         "datasets pytest pyarrow pandas scipy scikit-learn matplotlib beautifulsoup4 "
         "sympy cryptography pytz lxml faker"
