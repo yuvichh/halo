@@ -128,7 +128,8 @@ def _mine_one_problem(
     problem: dict[str, Any],
     num_generations: int = 8,
     temperature: float = 0.85,
-    max_tokens: int = 3584,
+    max_tokens: int = 4096,
+    reasoning_effort: str = "medium",
 ) -> dict[str, Any] | None:
     prompt_msgs = [
         {"role": "system", "content": RL_SYS_PROMPT},
@@ -146,7 +147,7 @@ def _mine_one_problem(
                 prompt_msgs,
                 temperature=temperature,
                 max_tokens=max_tokens,
-                reasoning_effort="high",
+                reasoning_effort=reasoning_effort,
             )
             msg = resp["choices"][0]["message"]
             content = (msg.get("content") or "").strip()
@@ -164,9 +165,11 @@ def _mine_one_problem(
         else:
             rate, ms, timed_out = _eval_pytest(code, problem["test_code"])
 
-        asst_msg: dict[str, Any] = {"role": "assistant", "content": content}
-        if reasoning:
-            asst_msg["reasoning_content"] = reasoning
+        asst_msg: dict[str, Any] = {
+            "role": "assistant",
+            "content": content,
+            "reasoning_content": reasoning,
+        }
         completions.append([asst_msg])
         raw_metrics.append((rate, ms, timed_out, has_code))
 
@@ -204,7 +207,7 @@ def _mine_one_problem(
         "prompt": prompt_msgs,
         "completions": completions,
         "rewards": rewards,
-        "reasoning_effort": "high",
+        "reasoning_effort": reasoning_effort,
         "pass_count": len(passing_ms),
         "n_gen": len(completions),
     }
@@ -217,11 +220,12 @@ def mine_dapo_dataset(
     out_dir: Path,
     max_problems: int = 240,
     num_generations: int = 8,
-    workers: int = 6,
+    workers: int = 12,
 ) -> dict[str, Any]:
     problems = json.loads(problems_path.read_text(encoding="utf-8"))[:max_problems]
     print(
-        f"[dapo_miner] Mining k={num_generations} on-policy rollouts over {len(problems)} hard problems...",
+        f"[dapo_miner] Mining k={num_generations} on-policy rollouts over {len(problems)} hard problems "
+        f"(workers={workers})...",
         flush=True,
     )
     t0 = time.time()
@@ -246,11 +250,9 @@ def mine_dapo_dataset(
                 )
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    val_n = max(12, int(len(kept) * 0.08))
-    val_rows = kept[:val_n]
-    train_rows = kept[val_n:]
 
     # Save uniform schema for Halo scripts/training/grpo/offline.py
+    # Halo splits train.parquet via test_size=0.08 in stage3_dapo_gemma4_26b_a4b.yaml.
     def _strip(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return [
             {
@@ -262,14 +264,11 @@ def mine_dapo_dataset(
             for r in rows
         ]
 
-    Dataset.from_list(_strip(train_rows)).to_parquet(str(out_dir / "train.parquet"))
-    Dataset.from_list(_strip(val_rows)).to_parquet(str(out_dir / "test.parquet"))
+    Dataset.from_list(_strip(kept)).to_parquet(str(out_dir / "train.parquet"))
 
     summary = {
         "total_problems": len(problems),
         "kept_groups": len(kept),
-        "train_groups": len(train_rows),
-        "val_groups": len(val_rows),
         "avg_pass_per_kept_group": round(
             sum(r["pass_count"] for r in kept) / max(1, len(kept)), 2
         ),
@@ -288,7 +287,7 @@ def main() -> None:
     ap.add_argument("--out_dir", required=True)
     ap.add_argument("--max_problems", type=int, default=240)
     ap.add_argument("--num_generations", type=int, default=8)
-    ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--workers", type=int, default=12)
     args = ap.parse_args()
     mine_dapo_dataset(
         args.base_url,
