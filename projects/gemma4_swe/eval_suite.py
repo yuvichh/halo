@@ -927,25 +927,37 @@ def _run_one_repo_task(base_url: str, model: str, task: RepoBugTask, max_turns: 
         hidden_path = repo_dir / "tests" / "test_hidden_eval.py"
         hidden_path.write_text(task.hidden_test_code, encoding="utf-8")
 
-        pub_proc = subprocess.run(
-            [sys.executable, "-m", "pytest", "-q", "tests/test_public.py"],
-            cwd=repo_dir,
-            capture_output=True,
-            text=True,
-            timeout=20.0,
-        )
-        hid_proc = subprocess.run(
-            [sys.executable, "-m", "pytest", "-q", "tests/test_hidden_eval.py"],
-            cwd=repo_dir,
-            capture_output=True,
-            text=True,
-            timeout=20.0,
-        )
-        pub_ok = pub_proc.returncode == 0
-        hid_ok = hid_proc.returncode == 0
+        try:
+            pub_proc = subprocess.run(
+                [sys.executable, "-m", "pytest", "-q", "tests/test_public.py"],
+                cwd=repo_dir,
+                capture_output=True,
+                text=True,
+                timeout=20.0,
+            )
+            pub_ok = pub_proc.returncode == 0
+            pub_out = pub_proc.stdout + pub_proc.stderr
+        except subprocess.TimeoutExpired:
+            pub_ok = False
+            pub_out = "TIMEOUT: pytest tests/test_public.py exceeded 20s"
+
+        try:
+            hid_proc = subprocess.run(
+                [sys.executable, "-m", "pytest", "-q", "tests/test_hidden_eval.py"],
+                cwd=repo_dir,
+                capture_output=True,
+                text=True,
+                timeout=20.0,
+            )
+            hid_ok = hid_proc.returncode == 0
+            hid_out = hid_proc.stdout + hid_proc.stderr
+        except subprocess.TimeoutExpired:
+            hid_ok = False
+            hid_out = "TIMEOUT: pytest tests/test_hidden_eval.py exceeded 20s"
+
         solved = pub_ok and hid_ok
 
-        detail = "" if solved else (hid_proc.stdout + hid_proc.stderr + pub_proc.stdout)[:350]
+        detail = "" if solved else (hid_out + "\n" + pub_out)[:350]
         if api_err and not solved:
             detail = f"[api_err={api_err}] {detail}"[:400]
 
