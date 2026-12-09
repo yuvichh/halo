@@ -325,3 +325,40 @@ def eval_model(
     _run_cmd(cmd)
     volume.commit()
     return json.loads(out_json.read_text(encoding="utf-8"))["summary"]
+
+
+@app.function(
+    image=gpu_image,
+    gpu="H100",
+    volumes={"/mnt/halo": volume},
+    timeout=30 * 60,
+)
+def run_live_probe(
+    tag: str = "sft_v3",
+    base_model: str = "google/gemma-4-E2B-it",
+    adapter: str = "/mnt/halo/veriagent/checkpoints/veriagent-gemma4-e2b-sft-v3/checkpoint-730",
+    max_new_tokens: int = 1200,
+) -> dict:
+    """Head-to-head hard OOD live prompt probe: Base Gemma-4-E2B-it vs fine-tuned checkpoint."""
+    _ensure_dirs()
+    out_json = Path(f"/mnt/halo/veriagent/eval_results/live_probe_{tag}.json")
+    cmd = [
+        "python",
+        "-m",
+        "projects.veriagent.live_probe",
+        f"--base_model={base_model}",
+        f"--adapter_path={adapter}",
+        f"--tag={tag}",
+        f"--max_new_tokens={max_new_tokens}",
+        f"--out_json={out_json}",
+    ]
+    _run_cmd(cmd)
+    volume.commit()
+    data = json.loads(out_json.read_text(encoding="utf-8"))
+    return {
+        "tag": data["tag"],
+        "n_probes": data["n_probes"],
+        "base_passed": data["base_passed"],
+        "ft_passed": data["ft_passed"],
+    }
+
