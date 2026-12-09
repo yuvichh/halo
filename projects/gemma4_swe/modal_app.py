@@ -731,10 +731,10 @@ def serve_opencode():
     adapter_path = SERVE_ADAPTER_PATH
     if not adapter_path and model_path == BASE_MODEL:
         candidates = [
-            ("/mnt/halo/gemma4_swe/checkpoints/stage3-v2-dapo-merged", ""),
+            ("/mnt/halo/gemma4_swe/checkpoints/stage3-v3-dapo-merged", ""),
+            ("/mnt/halo/gemma4_swe/checkpoints/stage2-v3-longctx-opd-merged", ""),
             ("/mnt/halo/gemma4_swe/checkpoints/stage2-v2-opd-merged", ""),
             ("/mnt/halo/gemma4_swe/checkpoints/stage1-v2-sft-merged", ""),
-            ("/mnt/halo/gemma4_swe/checkpoints/stage3-dapo-merged", ""),
             ("/mnt/halo/gemma4_swe/checkpoints/stage2-opd-merged", ""),
             ("/mnt/halo/gemma4_swe/checkpoints/stage1-sft-merged", ""),
         ]
@@ -756,7 +756,7 @@ def serve_opencode():
         "--moe-backend",
         "triton",
         "--max-model-len",
-        "32768",
+        "131072",
         "--gpu-memory-utilization",
         "0.90",
         "--enable-auto-tool-choice",
