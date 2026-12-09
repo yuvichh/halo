@@ -229,6 +229,29 @@ def build_datasets(
 
 
 @app.function(
+    image=cpu_image,
+    cpu=4.0,
+    memory=8192,
+    volumes={"/mnt/halo": volume},
+    timeout=15 * 60,
+)
+def build_rl_pool(
+    out_path: str = "/mnt/halo/gemma4_swe/data/rl_problems.json",
+    prime_target: int = 200,
+    kodcode_target: int = 200,
+    seed: int = 42,
+) -> dict:
+    """Fast CPU-only builder for Stage-3 verifiable RL problem pool."""
+    _ensure_dirs()
+    from projects.gemma4_swe.data_pipeline import _build_rl_problem_pool
+
+    pool = _build_rl_problem_pool(prime_target=prime_target, kodcode_target=kodcode_target, seed=seed)
+    Path(out_path).write_text(json.dumps(pool, indent=2), encoding="utf-8")
+    volume.commit()
+    return {"total": len(pool), "out_path": out_path}
+
+
+@app.function(
     image=vllm_image,
     gpu="H200",
     cpu=8.0,

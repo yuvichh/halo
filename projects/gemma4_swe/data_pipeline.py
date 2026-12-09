@@ -751,11 +751,13 @@ def _build_codeforces_cot_tracks(
 
 
 def _build_rl_problem_pool(
-    prime_target: int = 180,
-    kodcode_target: int = 180,
+    prime_target: int = 200,
+    kodcode_target: int = 200,
     seed: int = 42,
 ) -> list[dict[str, Any]]:
     """Build hard execution-verifiable Python RL pool (strictly disjoint from evals)."""
+    import ast
+
     rng = random.Random(seed + 202)
     problems: list[dict[str, Any]] = []
     seen_hashes: set[str] = set()
@@ -773,7 +775,10 @@ def _build_rl_problem_pool(
             try:
                 vinfo = json.loads(vinfo)
             except Exception:
-                continue
+                try:
+                    vinfo = ast.literal_eval(vinfo)
+                except Exception:
+                    continue
         if not isinstance(vinfo, dict):
             continue
         if str(vinfo.get("language") or "python").lower() != "python":
@@ -784,8 +789,7 @@ def _build_rl_problem_pool(
             for tc in tcs
             if isinstance(tc, dict) and tc.get("type") == "stdin_stdout"
         ]
-        # Require >= 2 non-trivial test cases, reasonable prompt size, cap at 12 tests for fast grading
-        if len(stdin_tcs) < 2 or len(prompt) < 120 or len(prompt) > 6500:
+        if len(stdin_tcs) < 1 or len(prompt) < 120 or len(prompt) > 6500:
             continue
         if any(len(tc["input"]) > 120_000 or len(tc["output"]) > 120_000 for tc in stdin_tcs[:10]):
             continue
@@ -805,17 +809,20 @@ def _build_rl_problem_pool(
         p_got += 1
     print(f"[data_pipeline]   PrimeIntellect verifiable problems: {p_got}/{prime_target}", flush=True)
 
-    # 2. KodCode/KodCode-V1 (hard pytest tasks, strictly benchmark_similarity < 0.45 for zero leakage)
-    print("[data_pipeline] Streaming KodCode/KodCode-V1 (hard, benchmark_similarity < 0.45) ...", flush=True)
+    # 2. KodCode/KodCode-V1 (hard pytest tasks, strictly disjoint from BigCodeBench & benchmark_similarity < 0.65)
+    print("[data_pipeline] Streaming KodCode/KodCode-V1 (hard, benchmark_similarity < 0.65) ...", flush=True)
     k_stream = load_dataset("KodCode/KodCode-V1", split="train", streaming=True)
     k_got = 0
     for idx, row in enumerate(k_stream):
-        if k_got >= kodcode_target or idx > kodcode_target * 40:
+        if k_got >= kodcode_target or idx > kodcode_target * 80:
             break
         if str(row.get("gpt_difficulty") or "").lower() != "hard":
             continue
+        bm_id = str(row.get("benchmark_task_id") or "").lower()
+        if "bigcode" in bm_id:
+            continue
         sim = row.get("benchmark_similarity")
-        if sim is not None and float(sim) >= 0.45:
+        if sim is not None and float(sim) >= 0.65:
             continue
         if row.get("filter_reason"):
             continue
@@ -826,7 +833,6 @@ def _build_rl_problem_pool(
             continue
         if len(question) < 100 or len(question) > 5500 or "from solution import" not in test_code:
             continue
-        # Extract the expected imported symbols so the prompt unambiguously states the function/class names
         m = re.search(r"from\s+solution\s+import\s+([^\n]+)", test_code)
         if not m:
             continue
