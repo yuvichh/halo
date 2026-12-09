@@ -1,0 +1,27 @@
+{
+  "sft_train": 1015,
+  "sft_val": 53,
+  "sft_sources": {
+    "codeforces_cots_py": 600,
+    "open_swe_sweagent": 33,
+    "open_swe_opencode": 380,
+    "open_swe_claudecode": 36,
+    "open_swe_openhands": 19
+  },
+  "sft_max_token_len": 11992,
+  "opd_train": 833,
+  "opd_val": 53,
+  "opd_sources": {
+    "codeforces_cots_opd": 440,
+    "open_swe_opd_sweagent": 138,
+    "open_swe_opd_opencode": 160,
+    "open_swe_opd_claudecode": 33,
+    "open_swe_opd_openhands": 115
+  },
+  "opd_max_teacher_token_len": 9799,
+  "unique_swe_instances": 914,
+  "rl_problems": 11,
+  "rl_sources": {
+    "kodcode_Leetcode": 11
+  }
+}

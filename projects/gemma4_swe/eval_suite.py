@@ -529,7 +529,7 @@ def _grade_ood_probe(probe: OODProbe, response_text: str) -> tuple[bool, str]:
 def eval_hard_ood_probes(base_url: str, model: str, workers: int = 6) -> dict[str, Any]:
     sys_msg = (
         "You are a senior software engineer. Think carefully about edge cases, concurrency, "
-        "security, invariants, and mathematical feasibility before responding."
+        "security, invariants, and mathematical feasibility, then provide your concise, complete answer."
     )
 
     def _one(probe: OODProbe) -> dict[str, Any]:
@@ -542,8 +542,8 @@ def eval_hard_ood_probes(base_url: str, model: str, workers: int = 6) -> dict[st
                 {"role": "user", "content": probe.prompt},
             ],
             temperature=0.0,
-            max_tokens=4096,
-            reasoning_effort="high",
+            max_tokens=8192,
+            reasoning_effort="medium",
         )
         msg = resp["choices"][0]["message"]
         content = msg.get("content") or ""
@@ -576,8 +576,20 @@ def eval_hard_ood_probes(base_url: str, model: str, workers: int = 6) -> dict[st
 # ---------------------------------------------------------------------------
 
 
-def _libs_installed(libs: list[str] | None) -> bool:
+def _libs_installed(libs: Any) -> bool:
     if not libs:
+        return True
+    if isinstance(libs, str):
+        import ast
+
+        try:
+            libs = ast.literal_eval(libs)
+        except Exception:
+            try:
+                libs = json.loads(libs)
+            except Exception:
+                return False
+    if not isinstance(libs, (list, tuple)):
         return True
     for lib in libs:
         top = str(lib).split(".")[0].strip()
@@ -654,7 +666,7 @@ def eval_bigcodebench(
                 {"role": "user", "content": prompt},
             ],
             temperature=0.0,
-            max_tokens=3072,
+            max_tokens=6144,
             reasoning_effort="medium",
         )
         msg = resp["choices"][0]["message"]
@@ -813,7 +825,7 @@ def _exec_repo_tool(repo_dir: Path, name: str, args: dict[str, Any]) -> tuple[bo
         return False, f"Tool execution error: {e}"
 
 
-def _run_one_repo_task(base_url: str, model: str, task: RepoBugTask, max_turns: int = 10) -> dict[str, Any]:
+def _run_one_repo_task(base_url: str, model: str, task: RepoBugTask, max_turns: int = 14) -> dict[str, Any]:
     t0 = time.time()
     with tempfile.TemporaryDirectory(prefix=f"g4_{task.task_id}_") as tmp:
         repo_dir = Path(tmp)
@@ -846,8 +858,8 @@ def _run_one_repo_task(base_url: str, model: str, task: RepoBugTask, max_turns: 
                 messages,
                 tools=OPENCODE_TOOLS,
                 temperature=0.0,
-                max_tokens=3072,
-                reasoning_effort="high",
+                max_tokens=4096,
+                reasoning_effort="medium",
             )
             msg = resp["choices"][0]["message"]
             tcs = msg.get("tool_calls") or []

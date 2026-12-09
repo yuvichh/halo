@@ -143,7 +143,7 @@ def _start_local_vllm(
     model_path: str,
     adapter_path: str = "",
     adapter_name: str = "swe-adapter",
-    max_model_len: int = 16384,
+    max_model_len: int = 32768,
     port: int = 8000,
 ) -> tuple[subprocess.Popen, str]:
     cmd = [
@@ -167,7 +167,6 @@ def _start_local_vllm(
         "gemma4",
         "--chat-template",
         CHAT_TEMPLATE_CONTAINER,
-        "--disable-log-requests",
     ]
     served_model = model_path
     if adapter_path:
