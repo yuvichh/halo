@@ -448,71 +448,104 @@ def build_v2_swe_and_pools(
     return summary
 
 
+def _chat_no_think(
+    base_url: str,
+    model: str,
+    messages: list[dict[str, Any]],
+    max_tokens: int = 480,
+    temperature: float = 0.2,
+    timeout: float = 90.0,
+) -> str:
+    """Call local vLLM with enable_thinking=False for fast, direct, zero-loop concise analysis."""
+    import urllib.request
+
+    payload = {
+        "model": model,
+        "messages": messages,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+        "chat_template_kwargs": {"enable_thinking": False},
+    }
+    req = urllib.request.Request(
+        base_url.rstrip("/") + "/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    return (data["choices"][0]["message"].get("content") or "").strip()
+
+
 def _harvest_one_problem(
     base_url: str,
     model: str,
     problem: dict[str, Any],
-    k: int = 4,
-    max_tokens: int = 2560,
 ) -> dict[str, Any] | None:
-    """Sample k low-effort on-policy Gemma-4 completions, execute tests, keep fastest 100%-pass winner."""
-    prompt_msgs = [
-        {"role": "system", "content": CODING_SYS_PROMPT},
-        {"role": "user", "content": problem["prompt"]},
-    ]
-    best: tuple[float, int, str, str, str] | None = None  # (ms, thought_len, thought, content, code)
-
-    for attempt in range(k):
-        temp = 0.0 if attempt == 0 else 0.7
-        try:
-            resp = chat_completion(
-                base_url,
-                model,
-                prompt_msgs,
-                temperature=temp,
-                max_tokens=max_tokens,
-                reasoning_effort="low",
-                timeout=120.0,
-            )
-            msg = resp["choices"][0]["message"]
-            content = (msg.get("content") or "").strip()
-            thought = (msg.get("reasoning_content") or msg.get("reasoning") or "").strip()
-        except Exception:
-            continue
-
-        if not content or not thought:
-            continue
-        if len(thought) < 60 or len(thought) > 3000:
-            continue
-
-        code = extract_python_code(content)
-        if not code or len(code) < 30:
-            continue
-
-        if problem["verifier_type"] == "stdin_stdout":
-            rate, ms, timed_out = _eval_stdin_stdout(code, problem["test_cases"], timeout_s=4.0)
-        else:
-            rate, ms, timed_out = _eval_pytest(code, problem["test_code"], timeout_s=8.0)
-
-        if rate >= 1.0 - 1e-9 and not timed_out:
-            cand = (ms, len(thought), thought, content, code)
-            if best is None or (cand[1] < best[1] and cand[0] <= best[0] * 1.5) or cand[0] < best[0] * 0.7:
-                best = cand
-            if attempt == 0 and len(thought) <= 1800:
-                break  # Greedy attempt already passed cleanly and concisely!
-
-    if best is None:
+    """Verify gold_solution in sandbox and distill a crisp 120-280 word Gemma-4 internal thought trace."""
+    gold = (problem.get("gold_solution") or "").strip()
+    if not gold or len(gold) < 30:
+        return None
+    code = extract_python_code(gold) if "```" in gold else gold
+    if not code or len(code) < 30:
         return None
 
-    ms, _, thought, content, code = best
+    # 1. Execution-verify the gold solution in an isolated sandbox!
+    if problem["verifier_type"] == "stdin_stdout":
+        rate, ms, timed_out = _eval_stdin_stdout(code, problem["test_cases"], timeout_s=4.0)
+    else:
+        rate, ms, timed_out = _eval_pytest(code, problem["test_code"], timeout_s=8.0)
+
+    if rate < 1.0 - 1e-9 or timed_out:
+        return None
+
+    # 2. Distill a crisp, natural first-person internal thought trace from Gemma-4 itself (enable_thinking=False)
+    distill_msgs = [
+        {
+            "role": "system",
+            "content": (
+                "You write concise, sharp internal engineering scratchpad thoughts (120 to 260 words, plain prose/bullets, NO code blocks). "
+                "Write in first person as if solving the problem from scratch before coding: identify the core invariant/algorithm, "
+                "key edge cases, time/space complexity, and exact implementation plan. "
+                "NEVER mention any reference, gold solution, or hint."
+            ),
+        },
+        {
+            "role": "user",
+            "content": (
+                f"Problem:\n{problem['prompt'][:2600]}\n\n"
+                f"Target verified implementation (internal reference only — do NOT mention it):\n```python\n{code[:2400]}\n```\n\n"
+                "Write the concise internal reasoning scratchpad (120-260 words, no code fences):"
+            ),
+        },
+    ]
+    try:
+        thought = _chat_no_think(base_url, model, distill_msgs, max_tokens=460, temperature=0.2)
+    except Exception:
+        return None
+
+    # Reject any leakage of "reference" / "gold" / code fences or empty/bloated thoughts
+    low_t = thought.lower()
+    if (
+        not thought
+        or len(thought) < 120
+        or len(thought) > 2200
+        or "```" in thought
+        or "reference implementation" in low_t
+        or "gold solution" in low_t
+        or "provided solution" in low_t
+    ):
+        return None
+
+    final_content = f"```python\n{code.strip()}\n```"
     return {
         "problem_id": problem["problem_id"],
         "source": problem["source"],
         "prompt": problem["prompt"],
         "thought": thought,
-        "content": content,
-        "code": code,
-        "gold_solution": problem.get("gold_solution") or code,
+        "content": final_content,
+        "code": code.strip(),
+        "gold_solution": code.strip(),
         "ms": round(ms, 2),
     }
 
@@ -522,17 +555,17 @@ def harvest_and_assemble_v2(
     model: str,
     data_v2_dir: Path,
     template_path: Path,
-    workers: int = 16,
+    workers: int = 32,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Step 2 (H200 vLLM): Harvest on-policy concise passing Gemma-4 traces & assemble final v2 SFT + OPD parquets."""
+    """Step 2 (H200 vLLM): Execution-verify gold solutions & distill crisp Gemma-4 thoughts for v2 SFT + OPD."""
     t0 = time.time()
     rng = random.Random(seed)
     validator = Gemma4TemplateValidator(template_path)
     pools = json.loads((data_v2_dir / "pools.json").read_text(encoding="utf-8"))
 
     def _run_pool(pool_name: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        print(f"[harvest_v2] Harvesting on-policy concise winners for {pool_name} ({len(items)} problems, workers={workers})...", flush=True)
+        print(f"[harvest_v2] Verifying & distilling concise Gemma-4 thoughts for {pool_name} ({len(items)} problems, workers={workers})...", flush=True)
         winners: list[dict[str, Any]] = []
         done = 0
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
@@ -544,7 +577,7 @@ def harvest_and_assemble_v2(
                     winners.append(res)
                 if done % 50 == 0 or done == len(items):
                     print(
-                        f"[harvest_v2]   {pool_name}: {done}/{len(items)} done | 100%-pass concise winners={len(winners)} | elapsed={time.time()-t0:.0f}s",
+                        f"[harvest_v2]   {pool_name}: {done}/{len(items)} done | verified concise winners={len(winners)} | elapsed={time.time()-t0:.0f}s",
                         flush=True,
                     )
         return winners
