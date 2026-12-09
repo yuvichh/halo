@@ -78,10 +78,20 @@ def chat_completion(
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            body = ""
+            try:
+                body = e.read().decode("utf-8", errors="replace")[:500]
+            except Exception:
+                pass
+            last_err = RuntimeError(f"HTTP {e.code} {e.reason}: {body}")
+            if e.code == 400:
+                break
+            time.sleep(1.5 * (attempt + 1))
         except Exception as e:
             last_err = e
             time.sleep(1.5 * (attempt + 1))
-    raise RuntimeError(f"vLLM request failed after 3 attempts: {last_err}")
+    raise RuntimeError(f"vLLM request failed: {last_err}")
 
 
 def extract_python_code(text: str) -> str:
@@ -850,17 +860,23 @@ def _run_one_repo_task(base_url: str, model: str, task: RepoBugTask, max_turns: 
         tool_errors = 0
         turns = 0
 
+        api_err: str | None = None
         for turn in range(max_turns):
             turns += 1
-            resp = chat_completion(
-                base_url,
-                model,
-                messages,
-                tools=OPENCODE_TOOLS,
-                temperature=0.0,
-                max_tokens=4096,
-                reasoning_effort="medium",
-            )
+            try:
+                resp = chat_completion(
+                    base_url,
+                    model,
+                    messages,
+                    tools=OPENCODE_TOOLS,
+                    temperature=0.0,
+                    max_tokens=4096,
+                    reasoning_effort="medium",
+                )
+            except Exception as e:
+                api_err = str(e)[:300]
+                print(f"[eval_suite]   repo={task.task_id} turn={turns} API error: {api_err}", flush=True)
+                break
             msg = resp["choices"][0]["message"]
             tcs = msg.get("tool_calls") or []
             assistant_entry: dict[str, Any] = {
@@ -929,6 +945,10 @@ def _run_one_repo_task(base_url: str, model: str, task: RepoBugTask, max_turns: 
         hid_ok = hid_proc.returncode == 0
         solved = pub_ok and hid_ok
 
+        detail = "" if solved else (hid_proc.stdout + hid_proc.stderr + pub_proc.stdout)[:350]
+        if api_err and not solved:
+            detail = f"[api_err={api_err}] {detail}"[:400]
+
         return {
             "task_id": task.task_id,
             "title": task.title,
@@ -939,7 +959,7 @@ def _run_one_repo_task(base_url: str, model: str, task: RepoBugTask, max_turns: 
             "tool_calls": tool_calls_total,
             "tool_errors": tool_errors,
             "elapsed_s": round(time.time() - t0, 2),
-            "detail": "" if solved else (hid_proc.stdout + hid_proc.stderr + pub_proc.stdout)[:350],
+            "detail": detail,
         }
 
 
@@ -981,6 +1001,13 @@ def run_full_eval(
         f"[eval_suite]   1/3 Hard OOD Probes: {ood['passed']}/{ood['total']} ({ood['pass_rate']*100:.1f}%)",
         flush=True,
     )
+    for it in ood["items"]:
+        print(
+            f"[eval_suite]     probe={it['probe_id']:30s} pass={it['passed']} "
+            f"thought={it.get('reasoning_chars',0):5d} content={it.get('content_chars',0):5d} "
+            f"detail={str(it.get('detail',''))[:60]}",
+            flush=True,
+        )
 
     repos = eval_live_tool_repos(base_url, model)
     print(
