@@ -519,6 +519,193 @@ def train_dapo(
     volume.commit()
 
 
+@app.function(
+    image=cpu_image,
+    cpu=4.0,
+    memory=16384,
+    volumes={"/mnt/halo": volume},
+    timeout=30 * 60,
+)
+def prep_v2_data(
+    out_dir: str = "/mnt/halo/gemma4_swe/data_v2",
+    seed: int = 42,
+) -> dict:
+    """v2 Step 1 (CPU): Build concise Open-SWE-Traces (<=1800 chars/turn) + 3 disjoint verifiable pools."""
+    _ensure_dirs()
+    from projects.gemma4_swe.data_pipeline_v2 import build_v2_swe_and_pools
+
+    summary = build_v2_swe_and_pools(
+        out_dir=Path(out_dir),
+        template_path=Path(CHAT_TEMPLATE_CONTAINER),
+        seed=seed,
+    )
+    volume.commit()
+    return summary
+
+
+@app.function(
+    image=vllm_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=49152,
+    volumes={"/mnt/halo": volume},
+    timeout=60 * 60,
+)
+def harvest_v2_data(
+    model_path: str = BASE_MODEL,
+    data_v2_dir: str = "/mnt/halo/gemma4_swe/data_v2",
+    workers: int = 16,
+    seed: int = 42,
+) -> dict:
+    """v2 Step 2 (H200 vLLM): On-policy execution-verified effort-distilled concise rollout harvest."""
+    _ensure_dirs()
+    if "/workspace" not in sys.path:
+        sys.path.insert(0, "/workspace")
+
+    proc, served_model = _start_local_vllm(model_path=model_path)
+    try:
+        from projects.gemma4_swe.data_pipeline_v2 import harvest_and_assemble_v2
+
+        summary = harvest_and_assemble_v2(
+            base_url="http://127.0.0.1:8000/v1",
+            model=served_model,
+            data_v2_dir=Path(data_v2_dir),
+            template_path=Path(CHAT_TEMPLATE_CONTAINER),
+            workers=workers,
+            seed=seed,
+        )
+        volume.commit()
+        return summary
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=15)
+        except Exception:
+            proc.kill()
+
+
+@app.function(
+    image=train_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=4 * 3600,
+)
+def train_sft_v2(
+    num_train_epochs: float = 2.0,
+    learning_rate: float = 5.0e-5,
+) -> None:
+    """Stage 1 v2: Thought-Calibrated Multi-Harness + On-Policy STaR SFT on 1x H200."""
+    _ensure_dirs()
+    _run_cmd(
+        [
+            "python3",
+            "scripts/training/sft.py",
+            "projects/gemma4_swe/configs/stage1_v2_sft_gemma4_26b_a4b.yaml",
+            f"--num_train_epochs={num_train_epochs}",
+            f"--learning_rate={learning_rate}",
+        ]
+    )
+    volume.commit()
+
+
+@app.function(
+    image=train_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=4 * 3600,
+)
+def train_opd_v2(
+    model_path: str = "/mnt/halo/gemma4_swe/checkpoints/stage1-v2-sft-merged",
+    num_train_epochs: float = 1.0,
+    learning_rate: float = 3.0e-5,
+) -> None:
+    """Stage 2 v2: Concise Privileged Reverse-KL Self-Distillation (Halo SDPG) on 1x H200."""
+    _ensure_dirs()
+    _run_cmd(
+        [
+            "python3",
+            "scripts/training/distillation/self_distill.py",
+            "projects/gemma4_swe/configs/stage2_v2_opd_gemma4_26b_a4b.yaml",
+            f"--model_name_or_path={model_path}",
+            f"--num_train_epochs={num_train_epochs}",
+            f"--learning_rate={learning_rate}",
+        ]
+    )
+    volume.commit()
+
+
+@app.function(
+    image=vllm_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=49152,
+    volumes={"/mnt/halo": volume},
+    timeout=3 * 3600,
+)
+def mine_dapo_v2(
+    model_path: str = "/mnt/halo/gemma4_swe/checkpoints/stage2-v2-opd-merged",
+    max_problems: int = 300,
+    num_generations: int = 8,
+) -> dict:
+    """Stage 3a v2: Mine k=8 on-policy rollouts with explicit -0.25 anti-overthinking penalty."""
+    _ensure_dirs()
+    if "/workspace" not in sys.path:
+        sys.path.insert(0, "/workspace")
+
+    proc, served_model = _start_local_vllm(model_path=model_path)
+    try:
+        from projects.gemma4_swe.dapo_miner import mine_dapo_dataset
+
+        summary = mine_dapo_dataset(
+            base_url="http://127.0.0.1:8000/v1",
+            model=served_model,
+            problems_path=Path("/mnt/halo/gemma4_swe/data_v2/dapo_rl_problems.json"),
+            out_dir=Path("/mnt/halo/gemma4_swe/data_v2/dapo"),
+            max_problems=max_problems,
+            num_generations=num_generations,
+        )
+        volume.commit()
+        return summary
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=15)
+        except Exception:
+            proc.kill()
+
+
+@app.function(
+    image=train_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=3 * 3600,
+)
+def train_dapo_v2(
+    model_path: str = "/mnt/halo/gemma4_swe/checkpoints/stage2-v2-opd-merged",
+    num_train_epochs: float = 2.0,
+    learning_rate: float = 2.0e-5,
+) -> None:
+    """Stage 3b v2: Anti-Overthinking Execution-Verified KL-Free DAPO via Halo offline.py."""
+    _ensure_dirs()
+    _run_cmd(
+        [
+            "python3",
+            "scripts/training/grpo/offline.py",
+            "projects/gemma4_swe/configs/stage3_v2_dapo_gemma4_26b_a4b.yaml",
+            f"--model_name_or_path={model_path}",
+            f"--num_train_epochs={num_train_epochs}",
+            f"--learning_rate={learning_rate}",
+        ]
+    )
+    volume.commit()
+
+
 # Live OpenCode-ready OpenAI-compatible vLLM server (scales to zero when idle!)
 SERVE_MODEL_PATH = os.environ.get("GEMMA4_SWE_SERVE_MODEL", BASE_MODEL)
 SERVE_ADAPTER_PATH = os.environ.get("GEMMA4_SWE_SERVE_ADAPTER", "")
@@ -544,8 +731,10 @@ def serve_opencode():
     adapter_path = SERVE_ADAPTER_PATH
     if not adapter_path and model_path == BASE_MODEL:
         candidates = [
+            ("/mnt/halo/gemma4_swe/checkpoints/stage3-v2-dapo-merged", ""),
+            ("/mnt/halo/gemma4_swe/checkpoints/stage2-v2-opd-merged", ""),
+            ("/mnt/halo/gemma4_swe/checkpoints/stage1-v2-sft-merged", ""),
             ("/mnt/halo/gemma4_swe/checkpoints/stage3-dapo-merged", ""),
-            ("/mnt/halo/gemma4_swe/checkpoints/stage2-opd-merged", "/mnt/halo/gemma4_swe/checkpoints/stage3-dapo"),
             ("/mnt/halo/gemma4_swe/checkpoints/stage2-opd-merged", ""),
             ("/mnt/halo/gemma4_swe/checkpoints/stage1-sft-merged", ""),
         ]

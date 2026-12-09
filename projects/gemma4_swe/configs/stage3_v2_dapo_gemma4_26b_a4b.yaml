@@ -1,0 +1,70 @@
+# Stage 3 v2: Anti-Overthinking Execution-Verified Complexity-Aware DAPO RL (Halo Offline GRPO)
+# Model: Merged Stage-2 v2 OPD Gemma-4-26B-A4B on 1x H200 (141GB).
+# Data: On-policy k=8 rollouts over 300 strictly held-out verifiable problems graded by real
+# unit tests + explicit -0.25 penalty on empty-content thought runaway + gated speed/conciseness bonus.
+
+model_name_or_path: /mnt/halo/gemma4_swe/checkpoints/stage2-v2-opd-merged
+chat_template: jinja-templates/gemma4/gemma4-reasoning-effort.jinja
+force_chat_template: true
+attn_implementation: sdpa
+moe_balancing: none
+
+# --- Parallelism (1x H200) ---
+expert_parallel_size: 1
+
+# --- LoRA ---
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_dropout: 0.0
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+
+# --- Dataset (v2 mined non-degenerate execution-verified rollout groups) ---
+dataset: /mnt/halo/gemma4_swe/data_v2/dapo/train.parquet
+reasoning_effort_field: reasoning_effort
+test_size: 0.08
+
+# --- KL-Free DAPO Objective ---
+loss_type: dapo
+kl_beta: 0.0
+advantage_method: quantile_norm
+drop_degenerate_groups: true
+best_completion_emphasis: auto
+min_log_prob: -3.0
+policy_gradient_formulation: prob_weighted
+use_chunked_grpo_logprobs: true
+
+# --- Sequence Lengths ---
+max_prompt_length: 2048
+max_completion_length: 4096
+pad_token: <pad>
+
+# --- Optimization ---
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+learning_rate: 2.0e-5
+lr_scheduler_type: cosine
+warmup_steps: 4
+num_train_epochs: 2
+weight_decay: 0.01
+max_grad_norm: 1.0
+bf16: true
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+
+# --- Logging & Checkpointing ---
+output_dir: /mnt/halo/gemma4_swe/checkpoints/stage3-v2-dapo
+eval_strategy: steps
+eval_steps: 20
+save_strategy: steps
+save_steps: 20
+save_total_limit: 3
+save_only_model: true
+logging_steps: 1
+report_to: none

@@ -137,7 +137,7 @@ def _mine_one_problem(
     ]
 
     completions: list[list[dict[str, Any]]] = []
-    raw_metrics: list[tuple[float, float, bool, bool]] = []  # (pass_rate, ms, timed_out, has_code)
+    raw_metrics: list[tuple[float, float, bool, bool, int]] = []  # (pass_rate, ms, timed_out, has_code, thought_len)
 
     for _ in range(num_generations):
         try:
@@ -155,7 +155,19 @@ def _mine_one_problem(
         except Exception:
             continue
 
+        if not content and not reasoning:
+            continue
+
+        thought_len = len(reasoning or "")
         if not content:
+            # Explicit anti-overthinking sample: model burned budget in <|channel>thought without answering!
+            asst_msg: dict[str, Any] = {
+                "role": "assistant",
+                "content": "",
+                "reasoning_content": reasoning,
+            }
+            completions.append([asst_msg])
+            raw_metrics.append((-0.25, max_tokens * 1.0, True, False, thought_len))
             continue
 
         code = extract_python_code(content)
@@ -165,31 +177,40 @@ def _mine_one_problem(
         else:
             rate, ms, timed_out = _eval_pytest(code, problem["test_code"])
 
-        asst_msg: dict[str, Any] = {
+        asst_msg = {
             "role": "assistant",
             "content": content,
             "reasoning_content": reasoning,
         }
         completions.append([asst_msg])
-        raw_metrics.append((rate, ms, timed_out, has_code))
+        raw_metrics.append((rate, ms, timed_out, has_code, thought_len))
 
     if len(completions) < 4:
         return None
 
-    # Compute two-tier complexity-aware reward:
-    # Speed bonus ONLY fires on 100% passing solutions (zero reward hacking!)
-    passing_ms = [ms for rate, ms, _, _ in raw_metrics if rate >= 1.0 - 1e-9]
+    # Compute two-tier execution + complexity + thought-conciseness reward:
+    # Speed & conciseness bonus ONLY fires on 100% passing solutions (zero reward hacking!)
+    passing_ms = [ms for rate, ms, _, _, _ in raw_metrics if rate >= 1.0 - 1e-9]
     med_ms = statistics.median(passing_ms) if passing_ms else 1.0
 
     rewards: list[float] = []
-    for rate, ms, timed_out, has_code in raw_metrics:
+    for rate, ms, timed_out, has_code, thought_len in raw_metrics:
+        if rate < 0.0:
+            # Empty-content thought-runaway penalty
+            rewards.append(-0.25)
+            continue
         r = rate
-        if rate >= 1.0 - 1e-9 and len(passing_ms) >= 2 and med_ms > 0:
-            # Bounded relative efficiency bonus in [0.0, 0.15]
-            speedup = max(0.0, min(1.0, (med_ms - ms) / max(med_ms, 1.0) + 0.5))
-            r += 0.15 * speedup
-        elif rate >= 1.0 - 1e-9:
-            r += 0.08
+        if rate >= 1.0 - 1e-9:
+            if len(passing_ms) >= 2 and med_ms > 0:
+                speedup = max(0.0, min(1.0, (med_ms - ms) / max(med_ms, 1.0) + 0.5))
+                r += 0.10 * speedup
+            else:
+                r += 0.05
+            # Conciseness bonus (up to +0.08) for crisp passing reasoning (<= 2400 chars)
+            if 100 <= thought_len <= 2400:
+                r += 0.08
+            elif thought_len <= 4000:
+                r += 0.03
         if timed_out or not has_code:
             r = max(0.0, r - 0.05)
         rewards.append(round(r, 4))
@@ -198,7 +219,7 @@ def _mine_one_problem(
     if max(rewards) - min(rewards) < 0.05:
         return None
     # Require at least one genuinely strong completion in the group so DAPO reinforces truth
-    if max(r for r, _, _, _ in raw_metrics) < 0.5:
+    if max(r for r, _, _, _, _ in raw_metrics) < 0.5:
         return None
 
     return {

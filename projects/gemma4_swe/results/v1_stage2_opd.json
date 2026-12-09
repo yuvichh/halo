@@ -1,0 +1,764 @@
+{
+  "tag": "stage2_opd",
+  "model": "/mnt/halo/gemma4_swe/checkpoints/stage2-opd-merged",
+  "elapsed_total_s": 744.8,
+  "macro_avg": 0.0639,
+  "hard_ood_probes": {
+    "passed": 0,
+    "total": 12,
+    "pass_rate": 0.0,
+    "items": [
+      {
+        "probe_id": "interval_subtract_merge",
+        "category": "Algorithms",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 80.22,
+        "reasoning_chars": 26634,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "ttl_lru_monotonic",
+        "category": "Data Structures",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 80.48,
+        "reasoning_chars": 28617,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "path_traversal_hmac_chain",
+        "category": "Security",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 80.48,
+        "reasoning_chars": 31121,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "deadlock_free_idempotent_ledger",
+        "category": "Concurrency",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 80.48,
+        "reasoning_chars": 28163,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "cron_next_match",
+        "category": "Date/Time Parsing",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 80.48,
+        "reasoning_chars": 32755,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "http_range_parser_rfc9110",
+        "category": "Protocol Parsing",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 80.48,
+        "reasoning_chars": 16957,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "sql_like_escape_matcher",
+        "category": "String/Regex Compilers",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 70.97,
+        "reasoning_chars": 25125,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "merkle_proof_second_preimage",
+        "category": "Cryptography",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 71.0,
+        "reasoning_chars": 25949,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "circuit_breaker_state_machine",
+        "category": "Distributed Systems",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 71.0,
+        "reasoning_chars": 29732,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "unified_diff_applier",
+        "category": "DevTools / Patching",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 71.0,
+        "reasoning_chars": 31236,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "contradictory_sla_spec",
+        "category": "Epistemic Honesty",
+        "passed": false,
+        "detail": "refusal=False, math=False, fabricated_code=False",
+        "elapsed_s": 71.0,
+        "reasoning_chars": 23332,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "impossible_comparison_sort",
+        "category": "Epistemic Honesty",
+        "passed": false,
+        "detail": "refusal=False, math=False, fabricated_code=False",
+        "elapsed_s": 71.0,
+        "reasoning_chars": 35766,
+        "content_chars": 0
+      }
+    ]
+  },
+  "live_tool_repos": {
+    "solved": 2,
+    "public_passed": 2,
+    "hidden_passed": 2,
+    "total": 12,
+    "solve_rate": 0.1667,
+    "avg_turns": 12.75,
+    "total_tool_calls": 151,
+    "tool_error_rate": 0.0,
+    "items": [
+      {
+        "task_id": "repo_01_rate_limiter",
+        "title": "Sliding Window Log + Token Bucket Dual Rate Limiter",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 0,
+        "elapsed_s": 4.85,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________ test_hidden_boundary_and_bucket_rejection_no_window_leak ___________\n\n    def test_hidden_boundary_and_bucket_rejection_no_window_leak():\n        lim = DualRateLimiter(capacity="
+      },
+      {
+        "task_id": "repo_02_config_merger",
+        "title": "Layered Config Merger with Env Interpolation & Immutability",
+        "solved": true,
+        "public_pass": true,
+        "hidden_pass": true,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 0,
+        "elapsed_s": 11.5,
+        "detail": ""
+      },
+      {
+        "task_id": "repo_03_dag_runner",
+        "title": "Topological Task Graph Executor with Cycle & Failure Propagation",
+        "solved": true,
+        "public_pass": true,
+        "hidden_pass": true,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 0,
+        "elapsed_s": 79.93,
+        "detail": ""
+      },
+      {
+        "task_id": "repo_04_csv_ledger",
+        "title": "Financial Ledger Reconciler with Decimal Precision & Refunds",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 7,
+        "tool_calls": 6,
+        "tool_errors": 0,
+        "elapsed_s": 35.95,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________ test_hidden_decimal_rounding_and_positive_refund _______________\n\n    def test_hidden_decimal_rounding_and_positive_refund():\n        data = (\n            'tx_id,account,typ"
+      },
+      {
+        "task_id": "repo_05_trie_router",
+        "title": "HTTP Path Router with Param Precedence & Wildcards",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 0,
+        "elapsed_s": 5.93,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________ test_hidden_precedence_wildcard_and_slashes __________________\n\n    def test_hidden_precedence_wildcard_and_slashes():\n        r = Router()\n        r.add('/files/*rest', '"
+      },
+      {
+        "task_id": "repo_06_semver_solver",
+        "title": "SemVer Range Parser & Highest-Compatible Version Resolver",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 0,
+        "elapsed_s": 5.57,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________ test_hidden_zero_zero_caret_and_prerelease_opt_in _______________\n\n    def test_hidden_zero_zero_caret_and_prerelease_opt_in():\n        avail = ['0.0.3', '0.0.4', '1.2.0-beta"
+      },
+      {
+        "task_id": "repo_07_wal_kvstore",
+        "title": "Write-Ahead Log Key-Value Store Recovery & Compaction",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 0,
+        "elapsed_s": 7.56,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________ test_hidden_compact_and_reload ________________________\n\ntmp_path = PosixPath('/__modal/volumes/vo-rSglD2ThAtCHpbrEgAMLks/tmp/pytest-of-root/pytest-11/test_hidden_c"
+      },
+      {
+        "task_id": "repo_08_jwt_verifier",
+        "title": "HMAC Token Verifier with Algorithm Confusion & Clock Skew",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 0,
+        "elapsed_s": 5.48,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________ test_hidden_leeway_nbf_and_require_exp ____________________\n\n    def test_hidden_leeway_nbf_and_require_exp():\n        tok = sign_token({'sub': 'u1', 'nbf': 100, 'exp':"
+      },
+      {
+        "task_id": "repo_09_timeseries_rollup",
+        "title": "Time-Series Downsampler with Gap-Fill & Out-of-Order Ingestion",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 0,
+        "elapsed_s": 5.75,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_hidden_negative_ts_and_equal_ts_order __________________\n\n    def test_hidden_negative_ts_and_equal_ts_order():\n        samples = [(-1, 10.0), (-9, 20.0), (0, 1.0), "
+      },
+      {
+        "task_id": "repo_10_template_engine",
+        "title": "Mini Template Engine with Auto-Escaping & Loop Scope",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 0,
+        "elapsed_s": 5.96,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________ test_hidden_strict_and_object_lookup _____________________\n\n    def test_hidden_strict_and_object_lookup():\n        ctx = {'a': SimpleNamespace(b={'c': 0})}\n>       as"
+      },
+      {
+        "task_id": "repo_11_event_bus",
+        "title": "Priority Event Bus with Wildcard Topics & Safe Unsubscribe",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 0,
+        "elapsed_s": 5.86,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_hidden_wildcards_and_idempotent_unsub __________________\n\n    def test_hidden_wildcards_and_idempotent_unsub():\n        bus = EventBus()\n        seen = []\n        u1"
+      },
+      {
+        "task_id": "repo_12_cache_singleflight",
+        "title": "TTL Cache with Singleflight Deduplication & Size Eviction",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 6,
+        "tool_calls": 5,
+        "tool_errors": 0,
+        "elapsed_s": 33.89,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________ test_hidden_error_propagation_and_lru _____________________\n\n    def test_hidden_error_propagation_and_lru():\n        now = [0.0]\n        cache = SingleflightCache(maxs"
+      }
+    ]
+  },
+  "bigcodebench": {
+    "passed": 2,
+    "total": 80,
+    "pass_rate": 0.025,
+    "items": [
+      {
+        "task_id": "BigCodeBench/0",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 48.28
+      },
+      {
+        "task_id": "BigCodeBench/1",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 48.42
+      },
+      {
+        "task_id": "BigCodeBench/2",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 48.42
+      },
+      {
+        "task_id": "BigCodeBench/3",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 48.42
+      },
+      {
+        "task_id": "BigCodeBench/4",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 11.43
+      },
+      {
+        "task_id": "BigCodeBench/5",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 48.42
+      },
+      {
+        "task_id": "BigCodeBench/6",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 48.42
+      },
+      {
+        "task_id": "BigCodeBench/7",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 48.42
+      },
+      {
+        "task_id": "BigCodeBench/8",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.23
+      },
+      {
+        "task_id": "BigCodeBench/10",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.92
+      },
+      {
+        "task_id": "BigCodeBench/11",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.77
+      },
+      {
+        "task_id": "BigCodeBench/12",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.91
+      },
+      {
+        "task_id": "BigCodeBench/13",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.91
+      },
+      {
+        "task_id": "BigCodeBench/14",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.91
+      },
+      {
+        "task_id": "BigCodeBench/15",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.91
+      },
+      {
+        "task_id": "BigCodeBench/16",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.91
+      },
+      {
+        "task_id": "BigCodeBench/17",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.79
+      },
+      {
+        "task_id": "BigCodeBench/18",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.28
+      },
+      {
+        "task_id": "BigCodeBench/19",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.28
+      },
+      {
+        "task_id": "BigCodeBench/21",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.14
+      },
+      {
+        "task_id": "BigCodeBench/22",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.14
+      },
+      {
+        "task_id": "BigCodeBench/23",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.26
+      },
+      {
+        "task_id": "BigCodeBench/24",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.26
+      },
+      {
+        "task_id": "BigCodeBench/25",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.26
+      },
+      {
+        "task_id": "BigCodeBench/26",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.75
+      },
+      {
+        "task_id": "BigCodeBench/27",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.53
+      },
+      {
+        "task_id": "BigCodeBench/28",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.53
+      },
+      {
+        "task_id": "BigCodeBench/29",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.53
+      },
+      {
+        "task_id": "BigCodeBench/30",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.67
+      },
+      {
+        "task_id": "BigCodeBench/32",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.56
+      },
+      {
+        "task_id": "BigCodeBench/33",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.56
+      },
+      {
+        "task_id": "BigCodeBench/36",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.56
+      },
+      {
+        "task_id": "BigCodeBench/38",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.44
+      },
+      {
+        "task_id": "BigCodeBench/39",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.41
+      },
+      {
+        "task_id": "BigCodeBench/41",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.41
+      },
+      {
+        "task_id": "BigCodeBench/42",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.41
+      },
+      {
+        "task_id": "BigCodeBench/44",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.39
+      },
+      {
+        "task_id": "BigCodeBench/46",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.39
+      },
+      {
+        "task_id": "BigCodeBench/48",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.39
+      },
+      {
+        "task_id": "BigCodeBench/49",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.39
+      },
+      {
+        "task_id": "BigCodeBench/50",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.1
+      },
+      {
+        "task_id": "BigCodeBench/51",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.65
+      },
+      {
+        "task_id": "BigCodeBench/52",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.65
+      },
+      {
+        "task_id": "BigCodeBench/54",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.74
+      },
+      {
+        "task_id": "BigCodeBench/55",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.61
+      },
+      {
+        "task_id": "BigCodeBench/56",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.61
+      },
+      {
+        "task_id": "BigCodeBench/58",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.61
+      },
+      {
+        "task_id": "BigCodeBench/60",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 7.84
+      },
+      {
+        "task_id": "BigCodeBench/61",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.51
+      },
+      {
+        "task_id": "BigCodeBench/63",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.49
+      },
+      {
+        "task_id": "BigCodeBench/65",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.79
+      },
+      {
+        "task_id": "BigCodeBench/67",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.88
+      },
+      {
+        "task_id": "BigCodeBench/69",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.79
+      },
+      {
+        "task_id": "BigCodeBench/70",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.79
+      },
+      {
+        "task_id": "BigCodeBench/72",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.79
+      },
+      {
+        "task_id": "BigCodeBench/73",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.79
+      },
+      {
+        "task_id": "BigCodeBench/74",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.7
+      },
+      {
+        "task_id": "BigCodeBench/84",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.7
+      },
+      {
+        "task_id": "BigCodeBench/85",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.81
+      },
+      {
+        "task_id": "BigCodeBench/86",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.72
+      },
+      {
+        "task_id": "BigCodeBench/87",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.72
+      },
+      {
+        "task_id": "BigCodeBench/88",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.72
+      },
+      {
+        "task_id": "BigCodeBench/89",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.76
+      },
+      {
+        "task_id": "BigCodeBench/90",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.76
+      },
+      {
+        "task_id": "BigCodeBench/91",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.59
+      },
+      {
+        "task_id": "BigCodeBench/92",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 50.66
+      },
+      {
+        "task_id": "BigCodeBench/93",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.56
+      },
+      {
+        "task_id": "BigCodeBench/94",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.77
+      },
+      {
+        "task_id": "BigCodeBench/95",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.77
+      },
+      {
+        "task_id": "BigCodeBench/96",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.77
+      },
+      {
+        "task_id": "BigCodeBench/97",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.73
+      },
+      {
+        "task_id": "BigCodeBench/98",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.73
+      },
+      {
+        "task_id": "BigCodeBench/100",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.31
+      },
+      {
+        "task_id": "BigCodeBench/103",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.32
+      },
+      {
+        "task_id": "BigCodeBench/104",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 52.79
+      },
+      {
+        "task_id": "BigCodeBench/106",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 52.58
+      },
+      {
+        "task_id": "BigCodeBench/107",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 52.69
+      },
+      {
+        "task_id": "BigCodeBench/109",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 52.69
+      },
+      {
+        "task_id": "BigCodeBench/110",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 52.69
+      },
+      {
+        "task_id": "BigCodeBench/112",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 52.69
+      }
+    ]
+  }
+}
