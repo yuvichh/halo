@@ -1,0 +1,29 @@
+{
+  "sft_train": 657,
+  "sft_val": 34,
+  "sft_sources": {
+    "open_swe_concise_opencode": 284,
+    "star_concise_kodcode": 210,
+    "star_concise_prime": 162,
+    "open_swe_concise_sweagent": 7,
+    "epistemic_honesty_concise": 24,
+    "open_swe_concise_openhands": 1,
+    "open_swe_concise_claudecode": 3
+  },
+  "sft_thought_median_chars": 197,
+  "sft_thought_max_chars": 2081,
+  "opd_train": 260,
+  "opd_val": 20,
+  "opd_sources": {
+    "open_swe_concise_opd_opencode": 37,
+    "star_opd_prime": 101,
+    "open_swe_concise_opd_sweagent": 18,
+    "star_opd_kodcode": 104,
+    "open_swe_concise_opd_claudecode": 6,
+    "open_swe_concise_opd_openhands": 14
+  },
+  "star_sft_pass_rate": 0.8267,
+  "star_opd_pass_rate": 0.82,
+  "epistemic_honesty_rows": 24,
+  "elapsed_s": 141.4
+}
