@@ -706,6 +706,167 @@ def train_dapo_v2(
     volume.commit()
 
 
+@app.function(
+    image=cpu_image,
+    cpu=4.0,
+    memory=16384,
+    volumes={"/mnt/halo": volume},
+    timeout=45 * 60,
+)
+def build_v3_data(
+    out_dir: str = "/mnt/halo/gemma4_swe/data_v3",
+    v2_dir: str = "/mnt/halo/gemma4_swe/data_v2",
+    seed: int = 137,
+) -> dict:
+    """v3 CPU builder: Long-context (24K) multi-language agent-first SFT + OPD datasets."""
+    _ensure_dirs()
+    from projects.gemma4_swe.data_pipeline_v3 import build_v3_datasets
+
+    summary = build_v3_datasets(
+        out_dir=Path(out_dir),
+        v2_dir=Path(v2_dir),
+        template_path=Path(CHAT_TEMPLATE_CONTAINER),
+        seed=seed,
+    )
+    volume.commit()
+    return summary
+
+
+@app.function(
+    image=train_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=30 * 60,
+)
+def smoke_sft_v3() -> None:
+    """3-step Stage-1 v3 24K long-context SFT smoke check on 1x H200 (verifies HBM & FlexAttention)."""
+    _ensure_dirs()
+    _run_cmd(
+        [
+            "python3",
+            "scripts/training/sft.py",
+            "projects/gemma4_swe/configs/stage1_v3_longctx_sft_gemma4_26b_a4b.yaml",
+            "--max_steps=3",
+            "--gradient_accumulation_steps=2",
+            "--eval_strategy=no",
+            "--save_strategy=no",
+            "--logging_steps=1",
+            "--output_dir=/mnt/halo/gemma4_swe/checkpoints/smoke-sft-v3",
+        ]
+    )
+
+
+@app.function(
+    image=train_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=6 * 3600,
+)
+def train_sft_v3(
+    num_train_epochs: float = 2.0,
+    learning_rate: float = 4.0e-5,
+) -> None:
+    """Stage 1 v3: Long-Context (24K) Real-OpenCode Multi-Language Agent SFT on 1x H200."""
+    _ensure_dirs()
+    _run_cmd(
+        [
+            "python3",
+            "scripts/training/sft.py",
+            "projects/gemma4_swe/configs/stage1_v3_longctx_sft_gemma4_26b_a4b.yaml",
+            f"--num_train_epochs={num_train_epochs}",
+            f"--learning_rate={learning_rate}",
+        ]
+    )
+    volume.commit()
+
+
+@app.function(
+    image=train_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=6 * 3600,
+)
+def train_opd_v3(
+    model_path: str = "/mnt/halo/gemma4_swe/checkpoints/stage1-v3-longctx-sft-merged",
+    num_train_epochs: float = 1.0,
+    learning_rate: float = 2.5e-5,
+) -> None:
+    """Stage 2 v3: Long-Context (24K) Privileged Reverse-KL Self-Distillation (Halo SDPG) on 1x H200."""
+    _ensure_dirs()
+    _run_cmd(
+        [
+            "python3",
+            "scripts/training/distillation/self_distill.py",
+            "projects/gemma4_swe/configs/stage2_v3_longctx_opd_gemma4_26b_a4b.yaml",
+            f"--model_name_or_path={model_path}",
+            f"--num_train_epochs={num_train_epochs}",
+            f"--learning_rate={learning_rate}",
+        ]
+    )
+    volume.commit()
+
+
+@app.function(
+    image=vllm_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=49152,
+    volumes={"/mnt/halo": volume},
+    timeout=60 * 60,
+)
+def eval_opencode_real(
+    tag: str = "base_26b",
+    model_path: str = BASE_MODEL,
+    adapter_path: str = "",
+    gsm8k_n: int = 40,
+    max_model_len: int = 65536,
+) -> dict:
+    """Run Real-World OpenCode Long-Context (18K-24K) Action + Live Repos + General No-Regression Eval."""
+    _ensure_dirs()
+    if "/workspace" not in sys.path:
+        sys.path.insert(0, "/workspace")
+
+    proc, served_model = _start_local_vllm(
+        model_path=model_path,
+        adapter_path=adapter_path,
+        adapter_name=f"eval-oc-{tag}",
+        max_model_len=max_model_len,
+    )
+    try:
+        from projects.gemma4_swe.eval_opencode_real import run_opencode_real_eval
+
+        out_json = Path(f"/mnt/halo/gemma4_swe/eval_results/opencode_real_{tag}.json")
+        report = run_opencode_real_eval(
+            base_url="http://127.0.0.1:8000/v1",
+            model=served_model,
+            tag=tag,
+            out_json=out_json,
+            gsm8k_n=gsm8k_n,
+        )
+        volume.commit()
+        return {
+            "tag": tag,
+            "opencode_real_macro_avg": report["opencode_real_macro_avg"],
+            "action": f"{report['opencode_longctx_action']['passed']}/{report['opencode_longctx_action']['total']} (fake={report['opencode_longctx_action']['fake_narration_rate']})",
+            "longctx_repos": f"{report['longctx_live_repos']['solved']}/{report['longctx_live_repos']['total']}",
+            "gsm8k": f"{report['general_no_regression']['gsm8k_passed']}/{report['general_no_regression']['gsm8k_total']}",
+            "ifeval": f"{report['general_no_regression']['ifeval_passed']}/{report['general_no_regression']['ifeval_total']}",
+            "elapsed_total_s": report["elapsed_total_s"],
+        }
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=15)
+        except Exception:
+            proc.kill()
+
+
 # Live OpenCode-ready OpenAI-compatible vLLM server (scales to zero when idle!)
 SERVE_MODEL_PATH = os.environ.get("GEMMA4_SWE_SERVE_MODEL", BASE_MODEL)
 SERVE_ADAPTER_PATH = os.environ.get("GEMMA4_SWE_SERVE_ADAPTER", "")
@@ -724,7 +885,7 @@ SERVE_MODEL_ALIAS = os.environ.get("GEMMA4_SWE_SERVE_ALIAS", "gemma4-26b-swe")
 @modal.concurrent(max_inputs=16)
 @modal.web_server(port=8000, startup_timeout=420)
 def serve_opencode():
-    """OpenAI-compatible vLLM endpoint with native Gemma-4 tool calling & thinking for OpenCode."""
+    """OpenAI-compatible vLLM endpoint with native Gemma-4 tool calling & thinking for OpenCode (256K context)."""
     _ensure_dirs()
     # Auto-detect best available final checkpoint on the volume if not explicitly overridden
     model_path = SERVE_MODEL_PATH
@@ -733,6 +894,7 @@ def serve_opencode():
         candidates = [
             ("/mnt/halo/gemma4_swe/checkpoints/stage3-v3-dapo-merged", ""),
             ("/mnt/halo/gemma4_swe/checkpoints/stage2-v3-longctx-opd-merged", ""),
+            ("/mnt/halo/gemma4_swe/checkpoints/stage1-v3-longctx-sft-merged", ""),
             ("/mnt/halo/gemma4_swe/checkpoints/stage2-v2-opd-merged", ""),
             ("/mnt/halo/gemma4_swe/checkpoints/stage1-v2-sft-merged", ""),
             ("/mnt/halo/gemma4_swe/checkpoints/stage2-opd-merged", ""),
@@ -756,7 +918,7 @@ def serve_opencode():
         "--moe-backend",
         "triton",
         "--max-model-len",
-        "131072",
+        "262144",
         "--gpu-memory-utilization",
         "0.90",
         "--enable-auto-tool-choice",

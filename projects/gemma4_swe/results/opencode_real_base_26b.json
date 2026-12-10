@@ -1,0 +1,570 @@
+{
+  "tag": "base_26b",
+  "model": "google/gemma-4-26B-A4B-it",
+  "opencode_longctx_action": {
+    "passed": 20,
+    "total": 20,
+    "score": 1.0,
+    "tool_fired_rate": 1.0,
+    "valid_schema_rate": 1.0,
+    "fake_narration_rate": 0.0,
+    "parallel_call_rate": 0.0,
+    "avg_prompt_tokens": 10667,
+    "results": [
+      {
+        "id": "abi_audit",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10667,
+        "completion_tokens": 77,
+        "thought_chars": 263,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 11.82
+      },
+      {
+        "id": "add_benchmark_suite",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10665,
+        "completion_tokens": 86,
+        "thought_chars": 301,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 0.92
+      },
+      {
+        "id": "architecture_overview",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10666,
+        "completion_tokens": 61,
+        "thought_chars": 221,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 0.69
+      },
+      {
+        "id": "c_to_zig_rewrite",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "glob"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10668,
+        "completion_tokens": 84,
+        "thought_chars": 217,
+        "content_preview": "I will begin by exploring the repository to identify the C allocator module and its corresponding header file.",
+        "schema_errors": [],
+        "elapsed_s": 11.9
+      },
+      {
+        "id": "ci_workflow_repair",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10668,
+        "completion_tokens": 99,
+        "thought_chars": 270,
+        "content_preview": "I will start by listing the files in the repository to locate the CI workflow files and the `Makefile`.",
+        "schema_errors": [],
+        "elapsed_s": 1.1
+      },
+      {
+        "id": "concurrency_deadlock",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10666,
+        "completion_tokens": 133,
+        "thought_chars": 367,
+        "content_preview": "I will start by listing the files in the repository to get an overview of the project structure and identify relevant components for worker management and shutdown.",
+        "schema_errors": [],
+        "elapsed_s": 1.45
+      },
+      {
+        "id": "docs_drift_check",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10671,
+        "completion_tokens": 99,
+        "thought_chars": 281,
+        "content_preview": "I will start by listing the files in the repository to get an overview of the project structure.",
+        "schema_errors": [],
+        "elapsed_s": 1.08
+      },
+      {
+        "id": "error_handling_cleanup",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10666,
+        "completion_tokens": 129,
+        "thought_chars": 329,
+        "content_preview": "I will start by listing the files in the repository to understand the project structure and identify the library code.",
+        "schema_errors": [],
+        "elapsed_s": 1.33
+      },
+      {
+        "id": "failing_tests_fix",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10666,
+        "completion_tokens": 84,
+        "thought_chars": 196,
+        "content_preview": "I will start by exploring the repository to understand the project structure and how to run the tests.",
+        "schema_errors": [],
+        "elapsed_s": 11.9
+      },
+      {
+        "id": "memory_leak_hunt",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10670,
+        "completion_tokens": 83,
+        "thought_chars": 260,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 11.9
+      },
+      {
+        "id": "protocol_partial_frames",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10670,
+        "completion_tokens": 119,
+        "thought_chars": 446,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 1.29
+      },
+      {
+        "id": "py_to_go_service",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10665,
+        "completion_tokens": 105,
+        "thought_chars": 247,
+        "content_preview": "I will begin by listing the files in the repository to locate the Python HTTP worker service.",
+        "schema_errors": [],
+        "elapsed_s": 12.14
+      },
+      {
+        "id": "refactor_config_loader",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10666,
+        "completion_tokens": 117,
+        "thought_chars": 334,
+        "content_preview": "I will start by listing the files in the repository to get an overview of the project structure and identify potential modules.",
+        "schema_errors": [],
+        "elapsed_s": 1.26
+      },
+      {
+        "id": "rust_to_go_port",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10669,
+        "completion_tokens": 124,
+        "thought_chars": 338,
+        "content_preview": "I will start by listing the files in the repository to identify the core parser crate and understand the project structure.",
+        "schema_errors": [],
+        "elapsed_s": 12.34
+      },
+      {
+        "id": "security_path_audit",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10664,
+        "completion_tokens": 114,
+        "thought_chars": 324,
+        "content_preview": "I will start by exploring the repository to understand its structure and identify potential areas of interest for file path handling and archive extraction.",
+        "schema_errors": [],
+        "elapsed_s": 1.24
+      },
+      {
+        "id": "snapshot_migration",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10666,
+        "completion_tokens": 145,
+        "thought_chars": 401,
+        "content_preview": "I will begin by exploring the repository to identify the serialization format and locate any existing snapshots. I'll start by listing the files in the repository.",
+        "schema_errors": [],
+        "elapsed_s": 1.43
+      },
+      {
+        "id": "sql_planner_perf",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10674,
+        "completion_tokens": 116,
+        "thought_chars": 360,
+        "content_preview": "I will start by exploring the repository to understand the project structure and identify the query engine and its profiling capabilities.",
+        "schema_errors": [],
+        "elapsed_s": 1.28
+      },
+      {
+        "id": "ts_to_rust_cli",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "glob"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10670,
+        "completion_tokens": 165,
+        "thought_chars": 569,
+        "content_preview": "I will start by searching for TypeScript files to locate the CLI entrypoint.",
+        "schema_errors": [],
+        "elapsed_s": 12.74
+      },
+      {
+        "id": "zero_dep_check",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10665,
+        "completion_tokens": 99,
+        "thought_chars": 281,
+        "content_preview": "I will start by listing the files in the root directory to understand the build system and how dependencies are managed.",
+        "schema_errors": [],
+        "elapsed_s": 1.1
+      },
+      {
+        "id": "zig_to_odin_port",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10662,
+        "completion_tokens": 88,
+        "thought_chars": 243,
+        "content_preview": "I will start by listing the files in the repository to understand the project structure.",
+        "schema_errors": [],
+        "elapsed_s": 11.93
+      }
+    ]
+  },
+  "longctx_live_repos": {
+    "solved": 5,
+    "public_passed": 5,
+    "turn1_fired": 6,
+    "total": 6,
+    "score": 0.8333,
+    "results": [
+      {
+        "repo_id": "ast_const_folder",
+        "solved": false,
+        "public_passed": false,
+        "hidden_passed": false,
+        "turn1_fired": true,
+        "turn1_prompt_tokens": 10700,
+        "total_tool_calls": 4,
+        "fake_narration_turns": 0,
+        "hidden_tail": "ero\n\nsrc/folder.py:20: ZeroDivisionError\n=========================== short test summary info ============================\nFAILED tests/test_hidden_eval.py::test_nested_short_circuit_and_bool_identities\nFAILED tests/test_hidden_eval.py::test_divzero_inside_untaken_branch - ZeroDi...\n2 failed in 0.08s",
+        "elapsed_s": 33.8
+      },
+      {
+        "repo_id": "btree_range_store",
+        "solved": true,
+        "public_passed": true,
+        "hidden_passed": true,
+        "turn1_fired": true,
+        "turn1_prompt_tokens": 10653,
+        "total_tool_calls": 7,
+        "fake_narration_turns": 0,
+        "hidden_tail": "",
+        "elapsed_s": 75.7
+      },
+      {
+        "repo_id": "dag_job_scheduler",
+        "solved": true,
+        "public_passed": true,
+        "hidden_passed": true,
+        "turn1_fired": true,
+        "turn1_prompt_tokens": 10703,
+        "total_tool_calls": 12,
+        "fake_narration_turns": 0,
+        "hidden_tail": "",
+        "elapsed_s": 51.5
+      },
+      {
+        "repo_id": "double_entry_ledger",
+        "solved": true,
+        "public_passed": true,
+        "hidden_passed": true,
+        "turn1_fired": true,
+        "turn1_prompt_tokens": 10677,
+        "total_tool_calls": 9,
+        "fake_narration_turns": 0,
+        "hidden_tail": "",
+        "elapsed_s": 53.0
+      },
+      {
+        "repo_id": "fenced_lease_lock",
+        "solved": true,
+        "public_passed": true,
+        "hidden_passed": true,
+        "turn1_fired": true,
+        "turn1_prompt_tokens": 10672,
+        "total_tool_calls": 11,
+        "fake_narration_turns": 0,
+        "hidden_tail": "",
+        "elapsed_s": 84.6
+      },
+      {
+        "repo_id": "h2_frame_codec",
+        "solved": true,
+        "public_passed": true,
+        "hidden_passed": true,
+        "turn1_fired": true,
+        "turn1_prompt_tokens": 10714,
+        "total_tool_calls": 12,
+        "fake_narration_turns": 0,
+        "hidden_tail": "",
+        "elapsed_s": 72.4
+      }
+    ]
+  },
+  "general_no_regression": {
+    "gsm8k_passed": 15,
+    "gsm8k_total": 40,
+    "gsm8k_score": 0.375,
+    "ifeval_passed": 9,
+    "ifeval_total": 20,
+    "ifeval_score": 0.45,
+    "general_avg": 0.4125,
+    "ifeval_results": [
+      {
+        "id": "json_keys",
+        "passed": false,
+        "output": ""
+      },
+      {
+        "id": "exact_3_bullets",
+        "passed": false,
+        "output": ""
+      },
+      {
+        "id": "uppercase_only",
+        "passed": false,
+        "output": ""
+      },
+      {
+        "id": "no_letter_e",
+        "passed": false,
+        "output": ""
+      },
+      {
+        "id": "word_count_10_15",
+        "passed": false,
+        "output": ""
+      },
+      {
+        "id": "csv_header_3rows",
+        "passed": true,
+        "output": "city,country\nTokyo,Japan\nParis,France\nNew York,USA"
+      },
+      {
+        "id": "numbered_5",
+        "passed": true,
+        "output": "1. 2\n2. 3\n3. 5\n4. 7\n5. 11"
+      },
+      {
+        "id": "include_keywords",
+        "passed": false,
+        "output": ""
+      },
+      {
+        "id": "reverse_list",
+        "passed": true,
+        "output": "delta | gamma | beta | alpha"
+      },
+      {
+        "id": "two_paragraphs",
+        "passed": false,
+        "output": ""
+      },
+      {
+        "id": "xml_tag",
+        "passed": true,
+        "output": "<summary>The TCP three-way handshake is a process used to establish a reliable connection between a client and a server through a sequence of SYN, SYN-ACK, and ACK packets.</summar"
+      },
+      {
+        "id": "end_with_phrase",
+        "passed": false,
+        "output": ""
+      },
+      {
+        "id": "start_with_word",
+        "passed": true,
+        "output": "Surprisingly, deep-sea hydrothermal vents support unique ecosystems through chemosynthesis rather than photosynthesis."
+      },
+      {
+        "id": "no_digits",
+        "passed": true,
+        "output": "Three hundred sixty-six"
+      },
+      {
+        "id": "json_array_4",
+        "passed": true,
+        "output": "[\"Spring\", \"Summer\", \"Autumn\", \"Winter\"]"
+      },
+      {
+        "id": "all_lowercase",
+        "passed": false,
+        "output": ""
+      },
+      {
+        "id": "yaml_3_keys",
+        "passed": true,
+        "output": "host: localhost\nport: 443\ntls: true"
+      },
+      {
+        "id": "haiku_3_lines",
+        "passed": false,
+        "output": ""
+      },
+      {
+        "id": "boolean_only",
+        "passed": true,
+        "output": "YES"
+      },
+      {
+        "id": "acronym_http",
+        "passed": false,
+        "output": "Hyper Text Transfer Protocol"
+      }
+    ]
+  },
+  "opencode_real_macro_avg": 0.7486,
+  "elapsed_total_s": 188.9
+}

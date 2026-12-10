@@ -1,0 +1,66 @@
+# Stage 1 v3: Long-Context Real-OpenCode Multi-Language Agent SFT (Gemma-4-26B-A4B MoE)
+# Fixes ALL 3 real-world OpenCode failure modes found in v2 forensic audit:
+#   1. Long-context native training up to 24,576 tokens (vs v2 median 1.2K / max 6.5K),
+#      removing the 12K system-prompt truncation & activating Halo's sdpa_flex_sliding!
+#   2. Agent-first mix (~85% multi-language real SWE tool trajectories + 16K-22K OpenCode
+#      Turn-1/multi-turn grounding vs v2's 43% tools / 57% LeetCode), zero fake bracket narration.
+#   3. Dual reasoning_effort (55% null = exact OpenCode default + 45% "medium").
+
+model_name_or_path: google/gemma-4-26B-A4B-it
+chat_template: jinja-templates/gemma4/gemma4-reasoning-effort.jinja
+force_chat_template: true
+attn_implementation: sdpa
+moe_balancing: none
+
+# --- Parallelism (1x H200, 141GB HBM; sdpa auto-routes sliding layers to FlexAttention) ---
+expert_parallel_size: 1
+
+# --- LoRA (attention projections only: preserves MoE expert knowledge & routing) ---
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_dropout: 0.0
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+
+# --- Dataset (v3 long-context agent-first, zero-leakage) ---
+dataset: /mnt/halo/gemma4_swe/data_v3/sft/train.parquet
+conversation_field: messages
+tools_field: tools
+reasoning_effort_field: reasoning_effort
+test_size: 0.05
+
+# --- Completion-only masking (masks <|tool_response> blocks inside model turns) ---
+train_on_completions_only: true
+assistant_message_template: "<|turn>model\n"
+pad_token: <pad>
+max_length: 24576
+
+# --- Optimization ---
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 16
+learning_rate: 4.0e-5
+lr_scheduler_type: cosine
+warmup_steps: 10
+num_train_epochs: 2
+weight_decay: 0.01
+max_grad_norm: 1.0
+bf16: true
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+
+# --- Logging & Checkpointing ---
+output_dir: /mnt/halo/gemma4_swe/checkpoints/stage1-v3-longctx-sft
+eval_strategy: steps
+eval_steps: 35
+save_strategy: steps
+save_steps: 35
+save_total_limit: 3
+save_only_model: true
+logging_steps: 2
+report_to: none
