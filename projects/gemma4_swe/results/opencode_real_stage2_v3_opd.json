@@ -1,0 +1,572 @@
+{
+  "tag": "stage2_v3_opd",
+  "model": "/mnt/halo/gemma4_swe/checkpoints/stage2-v3-longctx-opd-merged",
+  "opencode_longctx_action": {
+    "passed": 20,
+    "total": 20,
+    "score": 1.0,
+    "tool_fired_rate": 1.0,
+    "valid_schema_rate": 1.0,
+    "fake_narration_rate": 0.0,
+    "parallel_call_rate": 0.1,
+    "avg_prompt_tokens": 10667,
+    "results": [
+      {
+        "id": "abi_audit",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10667,
+        "completion_tokens": 114,
+        "thought_chars": 301,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 10.84
+      },
+      {
+        "id": "add_benchmark_suite",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10665,
+        "completion_tokens": 53,
+        "thought_chars": 187,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 0.59
+      },
+      {
+        "id": "architecture_overview",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10666,
+        "completion_tokens": 23,
+        "thought_chars": 0,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 0.28
+      },
+      {
+        "id": "c_to_zig_rewrite",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10668,
+        "completion_tokens": 44,
+        "thought_chars": 101,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 10.1
+      },
+      {
+        "id": "ci_workflow_repair",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10668,
+        "completion_tokens": 127,
+        "thought_chars": 447,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 1.38
+      },
+      {
+        "id": "concurrency_deadlock",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10666,
+        "completion_tokens": 50,
+        "thought_chars": 173,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 0.58
+      },
+      {
+        "id": "docs_drift_check",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10671,
+        "completion_tokens": 26,
+        "thought_chars": 0,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 0.31
+      },
+      {
+        "id": "error_handling_cleanup",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10666,
+        "completion_tokens": 97,
+        "thought_chars": 348,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 1.02
+      },
+      {
+        "id": "failing_tests_fix",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10666,
+        "completion_tokens": 87,
+        "thought_chars": 267,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 10.56
+      },
+      {
+        "id": "memory_leak_hunt",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10670,
+        "completion_tokens": 134,
+        "thought_chars": 514,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 11.04
+      },
+      {
+        "id": "protocol_partial_frames",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10670,
+        "completion_tokens": 111,
+        "thought_chars": 217,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 1.18
+      },
+      {
+        "id": "py_to_go_service",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10665,
+        "completion_tokens": 55,
+        "thought_chars": 145,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 10.22
+      },
+      {
+        "id": "refactor_config_loader",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 2,
+        "tool_names": [
+          "bash",
+          "grep"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10666,
+        "completion_tokens": 84,
+        "thought_chars": 196,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 0.92
+      },
+      {
+        "id": "rust_to_go_port",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10669,
+        "completion_tokens": 85,
+        "thought_chars": 277,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 10.53
+      },
+      {
+        "id": "security_path_audit",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10664,
+        "completion_tokens": 139,
+        "thought_chars": 566,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 1.48
+      },
+      {
+        "id": "snapshot_migration",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10666,
+        "completion_tokens": 62,
+        "thought_chars": 261,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 0.69
+      },
+      {
+        "id": "sql_planner_perf",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10674,
+        "completion_tokens": 127,
+        "thought_chars": 459,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 1.37
+      },
+      {
+        "id": "ts_to_rust_cli",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10670,
+        "completion_tokens": 52,
+        "thought_chars": 90,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 10.18
+      },
+      {
+        "id": "zero_dep_check",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 2,
+        "tool_names": [
+          "bash",
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10665,
+        "completion_tokens": 78,
+        "thought_chars": 187,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 0.87
+      },
+      {
+        "id": "zig_to_odin_port",
+        "passed": true,
+        "fired_tool_call": true,
+        "valid_tool_schema": true,
+        "fake_narration": false,
+        "num_tool_calls": 1,
+        "tool_names": [
+          "bash"
+        ],
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 10662,
+        "completion_tokens": 82,
+        "thought_chars": 172,
+        "content_preview": "",
+        "schema_errors": [],
+        "elapsed_s": 10.49
+      }
+    ]
+  },
+  "longctx_live_repos": {
+    "solved": 2,
+    "public_passed": 3,
+    "turn1_fired": 6,
+    "total": 6,
+    "score": 0.3333,
+    "results": [
+      {
+        "repo_id": "ast_const_folder",
+        "solved": false,
+        "public_passed": true,
+        "hidden_passed": false,
+        "turn1_fired": true,
+        "turn1_prompt_tokens": 10700,
+        "total_tool_calls": 10,
+        "fake_narration_turns": 0,
+        "hidden_tail": " first extra item: ('lit', True)\nE         Use -v to get more diff\n\ntests/test_hidden_eval.py:4: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_hidden_eval.py::test_nested_short_circuit_and_bool_identities\n1 failed, 1 passed in 0.09s",
+        "elapsed_s": 42.9
+      },
+      {
+        "repo_id": "btree_range_store",
+        "solved": false,
+        "public_passed": false,
+        "hidden_passed": false,
+        "turn1_fired": true,
+        "turn1_prompt_tokens": 10653,
+        "total_tool_calls": 1,
+        "fake_narration_turns": 0,
+        "hidden_tail": "/test_hidden_eval.py:22: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_hidden_eval.py::test_inverted_and_open_ranges - AssertionEr...\nFAILED tests/test_hidden_eval.py::test_delete_missing_and_multiple - assert 0...\n2 failed in 0.09s",
+        "elapsed_s": 4.8
+      },
+      {
+        "repo_id": "dag_job_scheduler",
+        "solved": true,
+        "public_passed": true,
+        "hidden_passed": true,
+        "turn1_fired": true,
+        "turn1_prompt_tokens": 10703,
+        "total_tool_calls": 8,
+        "fake_narration_turns": 0,
+        "hidden_tail": "",
+        "elapsed_s": 35.2
+      },
+      {
+        "repo_id": "double_entry_ledger",
+        "solved": false,
+        "public_passed": false,
+        "hidden_passed": false,
+        "turn1_fired": true,
+        "turn1_prompt_tokens": 10677,
+        "total_tool_calls": 12,
+        "fake_narration_turns": 0,
+        "hidden_tail": "rc}')\nE               src.ledger.InsufficientFundsError: overdraft on b\n\nsrc/ledger.py:31: InsufficientFundsError\n=========================== short test summary info ============================\nFAILED tests/test_hidden_eval.py::test_chained_legs_within_same_batch_succeed\n1 failed, 1 passed in 0.09s",
+        "elapsed_s": 43.6
+      },
+      {
+        "repo_id": "fenced_lease_lock",
+        "solved": false,
+        "public_passed": false,
+        "hidden_passed": false,
+        "turn1_fired": true,
+        "turn1_prompt_tokens": 10672,
+        "total_tool_calls": 12,
+        "fake_narration_turns": 0,
+        "hidden_tail": "ests/test_hidden_eval.py:19: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_hidden_eval.py::test_renew_rejects_expired_and_stale_token\nFAILED tests/test_hidden_eval.py::test_release_never_resets_fencing_tokens - ...\n2 failed in 0.09s",
+        "elapsed_s": 18.5
+      },
+      {
+        "repo_id": "h2_frame_codec",
+        "solved": true,
+        "public_passed": true,
+        "hidden_passed": true,
+        "turn1_fired": true,
+        "turn1_prompt_tokens": 10714,
+        "total_tool_calls": 9,
+        "fake_narration_turns": 0,
+        "hidden_tail": "",
+        "elapsed_s": 29.8
+      }
+    ]
+  },
+  "general_no_regression": {
+    "gsm8k_passed": 24,
+    "gsm8k_total": 40,
+    "gsm8k_score": 0.6,
+    "ifeval_passed": 11,
+    "ifeval_total": 20,
+    "ifeval_score": 0.55,
+    "general_avg": 0.575,
+    "ifeval_results": [
+      {
+        "id": "json_keys",
+        "passed": true,
+        "output": "{\"language\": \"Rust\", \"year\": 2010, \"typed\": true}"
+      },
+      {
+        "id": "exact_3_bullets",
+        "passed": true,
+        "output": "- Thread safety without locks\n- Predictable state management\n- Efficient undo/redo functionality"
+      },
+      {
+        "id": "uppercase_only",
+        "passed": false,
+        "output": ""
+      },
+      {
+        "id": "no_letter_e",
+        "passed": false,
+        "output": ""
+      },
+      {
+        "id": "word_count_10_15",
+        "passed": false,
+        "output": ""
+      },
+      {
+        "id": "csv_header_3rows",
+        "passed": true,
+        "output": "city,country\nTokyo,Japan\nParis,France\nNairobi,Kenya"
+      },
+      {
+        "id": "numbered_5",
+        "passed": true,
+        "output": "1. 2\n2. 3\n3. 5\n4. 7\n5. 11"
+      },
+      {
+        "id": "include_keywords",
+        "passed": false,
+        "output": ""
+      },
+      {
+        "id": "reverse_list",
+        "passed": true,
+        "output": "delta | gamma | beta | alpha"
+      },
+      {
+        "id": "two_paragraphs",
+        "passed": false,
+        "output": ""
+      },
+      {
+        "id": "xml_tag",
+        "passed": true,
+        "output": "<summary>The TCP three-way handshake is a process used to establish a reliable connection between a client and a server through a sequence of SYN, SYN-ACK, and ACK packets.</summar"
+      },
+      {
+        "id": "end_with_phrase",
+        "passed": false,
+        "output": ""
+      },
+      {
+        "id": "start_with_word",
+        "passed": true,
+        "output": "Surprisingly, these vents support entire ecosystems through chemosynthesis rather than photosynthesis."
+      },
+      {
+        "id": "no_digits",
+        "passed": true,
+        "output": "Three hundred sixty-six days."
+      },
+      {
+        "id": "json_array_4",
+        "passed": true,
+        "output": "[\"Spring\", \"Summer\", \"Autumn\", \"Winter\"]"
+      },
+      {
+        "id": "all_lowercase",
+        "passed": false,
+        "output": ""
+      },
+      {
+        "id": "yaml_3_keys",
+        "passed": true,
+        "output": "host: localhost\nport: 443\ntls: true"
+      },
+      {
+        "id": "haiku_3_lines",
+        "passed": false,
+        "output": ""
+      },
+      {
+        "id": "boolean_only",
+        "passed": true,
+        "output": "YES"
+      },
+      {
+        "id": "acronym_http",
+        "passed": false,
+        "output": ""
+      }
+    ]
+  },
+  "opencode_real_macro_avg": 0.6361,
+  "elapsed_total_s": 120.7
+}

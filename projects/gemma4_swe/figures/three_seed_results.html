@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Halo v2 OPD lifts Gemma-4-26B-A4B by 13.5 points and runs 2.8x faster across 3 seeds</title>
+<link rel="stylesheet" href="../../../skills/visuals/kit/figure.css">
+<style>
+  body { width: 1600px; height: 900px; }
+
+  .header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 32px;
+  }
+
+  .repo-tag {
+    font-size: 20px;
+    color: var(--secondary);
+    white-space: nowrap;
+    padding-top: 8px;
+  }
+
+  .figure {
+    margin-block: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .key {
+    display: flex;
+    gap: 32px;
+    font-size: 21px;
+    color: var(--body);
+  }
+
+  .key-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .swatch {
+    width: 15px;
+    height: 15px;
+    border-radius: 4px;
+    display: inline-block;
+  }
+
+  .speed-pill {
+    font-size: 21px;
+    color: var(--success);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 310px 1fr 220px 115px;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .row.headline {
+    padding-bottom: 14px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .row-label {
+    font-size: 21px;
+    color: var(--body);
+    white-space: nowrap;
+  }
+
+  .row.headline .row-label {
+    color: var(--text);
+    font-weight: 500;
+    font-size: 23px;
+  }
+
+  .bars {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .track {
+    height: 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    overflow: hidden;
+  }
+
+  .row.headline .track {
+    height: 20px;
+  }
+
+  .fill-halo {
+    height: 100%;
+    background: var(--text);
+    border-radius: 4px;
+  }
+
+  .fill-base {
+    height: 100%;
+    background: var(--secondary);
+    border-radius: 4px;
+  }
+
+  .vals {
+    font-size: 19px;
+    font-variant-numeric: tabular-nums;
+    color: var(--secondary);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .vals strong {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .delta {
+    font-size: 21px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .delta.pos { color: var(--success); }
+  .delta.neg { color: var(--danger); }
+  .delta.zero { color: var(--secondary); }
+
+  footer { margin-top: 0; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <header>
+    <div class="header-top">
+      <h1 id="title"></h1>
+      <div class="repo-tag">Gemma-4-26B-A4B-it · Halo</div>
+    </div>
+    <p class="subtitle">Three-seed mean pass rate (%) across seven execution-verified suites on 1× H200 (570 runs per model)</p>
+  </header>
+
+  <main class="figure">
+    <div class="top-bar">
+      <div class="key">
+        <span class="key-item"><span class="swatch" style="background:var(--text)"></span>Halo v2 OPD (19.0 min)</span>
+        <span class="key-item"><span class="swatch" style="background:var(--secondary)"></span>Base 26B (53.8 min)</span>
+      </div>
+      <div class="speed-pill" id="speed"></div>
+    </div>
+    <div class="rows" id="rows"></div>
+  </main>
+
+  <footer id="notes"></footer>
+</div>
+
+<script>
+const ROWS = [
+  { label: "7-suite overall macro (190)", base: 51.87, halo: 65.32, headline: true  },
+  { label: "Hard OOD probes (12)",        base: 30.55, halo: 61.11, headline: false },
+  { label: "BigCodeBench v0.1.4 (80)",    base: 40.00, halo: 44.17, headline: false },
+  { label: "Live OpenCode repos (12)",    base: 38.89, halo: 36.11, headline: false },
+  { label: "LongCtx 20K repos (6)",       base: 55.55, halo: 72.22, headline: false },
+  { label: "OpenCode 18K action (20)",    base: 100.0, halo: 100.0, headline: false },
+  { label: "GSM8K test math (40)",        base: 42.50, halo: 85.00, headline: false },
+  { label: "IFEval checks (20)",          base: 50.00, halo: 71.67, headline: false },
+];
+
+const gain = (ROWS[0].halo - ROWS[0].base).toFixed(2);
+const speedup = (53.77 / 18.95).toFixed(2);
+document.getElementById("title").textContent =
+  `Halo v2 OPD adds ${gain} points and runs ${speedup}× faster across 3 seeds`;
+document.getElementById("speed").textContent =
+  `Wall-clock 3-seed runtime: 53.8 min → 19.0 min (${speedup}× faster)`;
+
+const container = document.getElementById("rows");
+for (const r of ROWS) {
+  const diff = Math.round((r.halo - r.base) * 100) / 100;
+  const cls = diff > 0.01 ? "pos" : (diff < -0.01 ? "neg" : "zero");
+  const sign = diff > 0.01 ? "+" : "";
+  const dec = r.headline ? 2 : 1;
+  const row = document.createElement("div");
+  row.className = "row" + (r.headline ? " headline" : "");
+  row.innerHTML = `
+    <div class="row-label">${r.label}</div>
+    <div class="bars">
+      <div class="track"><div class="fill-halo" style="width:${r.halo}%"></div></div>
+      <div class="track"><div class="fill-base" style="width:${r.base}%"></div></div>
+    </div>
+    <div class="vals"><strong>${r.halo.toFixed(dec)}%</strong> vs ${r.base.toFixed(dec)}%</div>
+    <div class="delta ${cls}">${sign}${diff.toFixed(dec)} pts</div>
+  `;
+  container.appendChild(row);
+}
+
+document.getElementById("notes").innerHTML =
+  `<span class="s">Seeds 42, 100 and 2026 at temperature 0.2 (OpenCode action at 0.7) via vLLM with the Gemma-4 tool and reasoning parsers on 1× H200.</span> ` +
+  `<span class="s">7-suite std: ±2.54% (Halo v2 OPD) vs ±4.10% (Base 26B).</span> ` +
+  `<span class="s">Live OpenCode repos dipped 2.8 points at temperature 0.2 (greedy: 41.7% vs 33.3%).</span>`;
+</script>
+</body>
+</html>

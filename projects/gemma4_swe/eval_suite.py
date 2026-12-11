@@ -51,6 +51,7 @@ def chat_completion(
     temperature: float = 0.0,
     max_tokens: int = 4096,
     reasoning_effort: str | None = "high",
+    seed: int | None = None,
     timeout: float = 300.0,
 ) -> dict[str, Any]:
     payload: dict[str, Any] = {
@@ -64,6 +65,8 @@ def chat_completion(
         payload["tool_choice"] = "auto"
     if reasoning_effort:
         payload["reasoning_effort"] = reasoning_effort
+    if seed is not None:
+        payload["seed"] = int(seed)
 
     url = base_url.rstrip("/") + "/chat/completions"
     data = json.dumps(payload).encode("utf-8")
@@ -536,7 +539,14 @@ def _grade_ood_probe(probe: OODProbe, response_text: str) -> tuple[bool, str]:
     return run_python_test(code, probe.test_code or "")
 
 
-def eval_hard_ood_probes(base_url: str, model: str, workers: int = 6) -> dict[str, Any]:
+def eval_hard_ood_probes(
+    base_url: str,
+    model: str,
+    workers: int = 6,
+    *,
+    temperature: float = 0.0,
+    seed: int | None = None,
+) -> dict[str, Any]:
     sys_msg = (
         "You are a senior software engineer. Think carefully about edge cases, concurrency, "
         "security, invariants, and mathematical feasibility, then provide your concise, complete answer."
@@ -551,9 +561,10 @@ def eval_hard_ood_probes(base_url: str, model: str, workers: int = 6) -> dict[st
                 {"role": "system", "content": sys_msg},
                 {"role": "user", "content": probe.prompt},
             ],
-            temperature=0.0,
+            temperature=temperature,
             max_tokens=8192,
             reasoning_effort="medium",
+            seed=seed,
         )
         msg = resp["choices"][0]["message"]
         content = msg.get("content") or ""
@@ -649,6 +660,9 @@ def eval_bigcodebench(
     model: str,
     max_tasks: int = 80,
     workers: int = 8,
+    *,
+    temperature: float = 0.0,
+    seed: int | None = None,
 ) -> dict[str, Any]:
     ds = load_dataset("bigcode/bigcodebench", split="v0.1.4")
     selected: list[dict[str, Any]] = []
@@ -675,9 +689,10 @@ def eval_bigcodebench(
                 {"role": "system", "content": sys_msg},
                 {"role": "user", "content": prompt},
             ],
-            temperature=0.0,
+            temperature=temperature,
             max_tokens=6144,
             reasoning_effort="medium",
+            seed=seed,
         )
         msg = resp["choices"][0]["message"]
         content = msg.get("content") or ""
@@ -835,7 +850,15 @@ def _exec_repo_tool(repo_dir: Path, name: str, args: dict[str, Any]) -> tuple[bo
         return False, f"Tool execution error: {e}"
 
 
-def _run_one_repo_task(base_url: str, model: str, task: RepoBugTask, max_turns: int = 14) -> dict[str, Any]:
+def _run_one_repo_task(
+    base_url: str,
+    model: str,
+    task: RepoBugTask,
+    max_turns: int = 14,
+    *,
+    temperature: float = 0.0,
+    seed: int | None = None,
+) -> dict[str, Any]:
     t0 = time.time()
     with tempfile.TemporaryDirectory(prefix=f"g4_{task.task_id}_") as tmp:
         repo_dir = Path(tmp)
@@ -869,9 +892,10 @@ def _run_one_repo_task(base_url: str, model: str, task: RepoBugTask, max_turns: 
                     model,
                     messages,
                     tools=OPENCODE_TOOLS,
-                    temperature=0.0,
+                    temperature=temperature,
                     max_tokens=4096,
                     reasoning_effort="medium",
+                    seed=seed,
                 )
             except Exception as e:
                 api_err = str(e)[:300]
@@ -975,9 +999,21 @@ def _run_one_repo_task(base_url: str, model: str, task: RepoBugTask, max_turns: 
         }
 
 
-def eval_live_tool_repos(base_url: str, model: str, workers: int = 4) -> dict[str, Any]:
+def eval_live_tool_repos(
+    base_url: str,
+    model: str,
+    workers: int = 4,
+    *,
+    temperature: float = 0.0,
+    seed: int | None = None,
+) -> dict[str, Any]:
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
-        results = list(ex.map(lambda t: _run_one_repo_task(base_url, model, t), EVAL_REPOS))
+        results = list(
+            ex.map(
+                lambda t: _run_one_repo_task(base_url, model, t, temperature=temperature, seed=seed),
+                EVAL_REPOS,
+            )
+        )
 
     n_solved = sum(1 for r in results if r["solved"])
     n_pub = sum(1 for r in results if r["public_pass"])
@@ -1004,11 +1040,18 @@ def run_full_eval(
     tag: str,
     out_json: Path,
     bcb_tasks: int = 80,
+    *,
+    temperature: float = 0.0,
+    seed: int | None = None,
 ) -> dict[str, Any]:
     t0 = time.time()
-    print(f"[eval_suite] Starting full eval tag={tag} model={model} url={base_url}", flush=True)
+    print(
+        f"[eval_suite] Starting full eval tag={tag} model={model} url={base_url} "
+        f"temp={temperature} seed={seed}",
+        flush=True,
+    )
 
-    ood = eval_hard_ood_probes(base_url, model)
+    ood = eval_hard_ood_probes(base_url, model, temperature=temperature, seed=seed)
     print(
         f"[eval_suite]   1/3 Hard OOD Probes: {ood['passed']}/{ood['total']} ({ood['pass_rate']*100:.1f}%)",
         flush=True,
@@ -1021,14 +1064,14 @@ def run_full_eval(
             flush=True,
         )
 
-    repos = eval_live_tool_repos(base_url, model)
+    repos = eval_live_tool_repos(base_url, model, temperature=temperature, seed=seed)
     print(
         f"[eval_suite]   2/3 Live OpenCode-Tool Repos: {repos['solved']}/{repos['total']} "
         f"({repos['solve_rate']*100:.1f}%, avg_turns={repos['avg_turns']}, tool_err={repos['tool_error_rate']*100:.1f}%)",
         flush=True,
     )
 
-    bcb = eval_bigcodebench(base_url, model, max_tasks=bcb_tasks)
+    bcb = eval_bigcodebench(base_url, model, max_tasks=bcb_tasks, temperature=temperature, seed=seed)
     print(
         f"[eval_suite]   3/3 BigCodeBench v0.1.4: {bcb['passed']}/{bcb['total']} ({bcb['pass_rate']*100:.1f}%)",
         flush=True,
@@ -1038,6 +1081,8 @@ def run_full_eval(
     report = {
         "tag": tag,
         "model": model,
+        "temperature": temperature,
+        "seed": seed,
         "elapsed_total_s": round(time.time() - t0, 1),
         "macro_avg": macro,
         "hard_ood_probes": ood,
@@ -1057,8 +1102,18 @@ def main() -> None:
     ap.add_argument("--tag", required=True)
     ap.add_argument("--out_json", required=True)
     ap.add_argument("--bcb_tasks", type=int, default=80)
+    ap.add_argument("--temperature", type=float, default=0.0)
+    ap.add_argument("--seed", type=int, default=None)
     args = ap.parse_args()
-    run_full_eval(args.base_url, args.model, args.tag, Path(args.out_json), bcb_tasks=args.bcb_tasks)
+    run_full_eval(
+        args.base_url,
+        args.model,
+        args.tag,
+        Path(args.out_json),
+        bcb_tasks=args.bcb_tasks,
+        temperature=args.temperature,
+        seed=args.seed,
+    )
 
 
 if __name__ == "__main__":

@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Thought calibration removes truncation and lifts Gemma-4-26B-A4B by 26 points</title>
+<link rel="stylesheet" href="../../../skills/visuals/kit/figure.css">
+<style>
+  body { width: 1600px; height: 900px; }
+
+  .figure {
+    margin-block: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .panels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 56px;
+  }
+
+  .panel-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 22px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .panel-head h2 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 32px;
+    letter-spacing: -0.01em;
+    color: var(--heading);
+  }
+
+  .panel-head .meta {
+    font-size: 20px;
+    color: var(--secondary);
+  }
+
+  .key {
+    display: flex;
+    gap: 32px;
+    font-size: 21px;
+    color: var(--body);
+  }
+
+  .key-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .swatch {
+    width: 15px;
+    height: 15px;
+    border-radius: 4px;
+    display: inline-block;
+  }
+
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 220px 1fr 86px;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .row-label {
+    font-size: 22px;
+    color: var(--body);
+    white-space: nowrap;
+  }
+
+  .row.halo .row-label {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .track {
+    height: 38px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+  }
+
+  .bar-pass {
+    height: 100%;
+    background: var(--halo-blue);
+  }
+
+  .row.halo .bar-pass {
+    background: var(--text);
+  }
+
+  .bar-trunc {
+    height: 100%;
+    background: var(--danger);
+  }
+
+  .val {
+    font-size: 22px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    color: var(--body);
+    white-space: nowrap;
+  }
+
+  .row.halo .val {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 32px;
+  }
+
+  .repo-tag {
+    font-size: 20px;
+    color: var(--secondary);
+    white-space: nowrap;
+    padding-top: 8px;
+  }
+
+  footer { margin-top: 0; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <header>
+    <div class="header-top">
+      <h1 id="title"></h1>
+      <div class="repo-tag">Gemma-4-26B-A4B-it · Halo</div>
+    </div>
+    <p class="subtitle">Share of tasks passed (left) and truncated with empty code (right) across six training stages</p>
+  </header>
+
+  <main class="figure" id="fig">
+    <div class="key">
+      <span class="key-item"><span class="swatch" style="background:var(--text)"></span>Halo v2 OPD passed</span>
+      <span class="key-item"><span class="swatch" style="background:var(--halo-blue)"></span>Other stage passed</span>
+      <span class="key-item"><span class="swatch" style="background:var(--danger)"></span>Truncated (no code)</span>
+    </div>
+    <div class="panels" id="panels"></div>
+  </main>
+
+  <footer id="notes"></footer>
+</div>
+
+<script>
+const DATA = [
+  { name: "Base 26B",       oodPass: 2, oodTrunc: 9,  oodN: 12, bcbPass: 29, bcbTrunc: 28, bcbN: 80, repos: 4, reposN: 12, halo: false },
+  { name: "v1 SFT (R1)",    oodPass: 0, oodTrunc: 12, oodN: 12, bcbPass: 3,  bcbTrunc: 77, bcbN: 80, repos: 1, reposN: 12, halo: false },
+  { name: "v5 SFT (r=32)",  oodPass: 4, oodTrunc: 7,  oodN: 12, bcbPass: 9,  bcbTrunc: 65, bcbN: 80, repos: 1, reposN: 12, halo: false },
+  { name: "v6 SFT (r=64)",  oodPass: 7, oodTrunc: 0,  oodN: 12, bcbPass: 35, bcbTrunc: 1,  bcbN: 80, repos: 3, reposN: 12, halo: false },
+  { name: "v2 SFT",         oodPass: 7, oodTrunc: 2,  oodN: 12, bcbPass: 36, bcbTrunc: 0,  bcbN: 80, repos: 4, reposN: 12, halo: false },
+  { name: "v2 OPD (Halo)",  oodPass: 9, oodTrunc: 0,  oodN: 12, bcbPass: 38, bcbTrunc: 0,  bcbN: 80, repos: 5, reposN: 12, halo: true  },
+];
+
+const macro = (d) => ((d.oodPass / d.oodN) + (d.bcbPass / d.bcbN) + (d.repos / d.reposN)) / 3 * 100;
+const gain = (macro(DATA[DATA.length - 1]) - macro(DATA[0])).toFixed(1);
+document.getElementById("title").textContent =
+  `Thought calibration eliminates truncation and adds ${gain} points`;
+
+function makePanel(heading, meta, passKey, truncKey, nKey) {
+  const sec = document.createElement("section");
+  sec.innerHTML = `
+    <div class="panel-head">
+      <h2>${heading}</h2>
+      <span class="meta">${meta}</span>
+    </div>
+    <div class="rows"></div>
+  `;
+  const rows = sec.querySelector(".rows");
+  for (const d of DATA) {
+    const pPct = (d[passKey] / d[nKey]) * 100;
+    const tPct = (d[truncKey] / d[nKey]) * 100;
+    const failPct = Math.max(0, 100 - pPct - tPct);
+    const row = document.createElement("div");
+    row.className = "row" + (d.halo ? " halo" : "");
+    row.innerHTML = `
+      <div class="row-label">${d.name}</div>
+      <div class="track">
+        <div class="bar-pass" style="width:${pPct.toFixed(2)}%"></div>
+        <div style="width:${failPct.toFixed(2)}%"></div>
+        <div class="bar-trunc" style="width:${tPct.toFixed(2)}%"></div>
+      </div>
+      <div class="val">${Math.round(pPct)}%</div>
+    `;
+    rows.appendChild(row);
+  }
+  return sec;
+}
+
+const panels = document.getElementById("panels");
+panels.appendChild(makePanel("Hard OOD probes", "12 tasks · 8,192 max tokens", "oodPass", "oodTrunc", "oodN"));
+panels.appendChild(makePanel("BigCodeBench v0.1.4", "80 tasks · 6,144 max tokens", "bcbPass", "bcbTrunc", "bcbN"));
+
+document.getElementById("notes").innerHTML =
+  `<span class="s">Greedy decoding (temperature 0.0, reasoning_effort medium) on 1× H200 with vLLM and the Gemma-4 reasoning parser.</span> ` +
+  `<span class="s">Empty middle space in each bar is a completed answer that failed unit tests.</span> ` +
+  `<span class="s">Three-suite SWE macro rises from ${macro(DATA[0]).toFixed(2)}% (Base 26B) to ${macro(DATA[DATA.length - 1]).toFixed(2)}% (Halo v2 OPD).</span>`;
+</script>
+</body>
+</html>

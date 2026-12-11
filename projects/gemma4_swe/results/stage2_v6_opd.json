@@ -1,0 +1,764 @@
+{
+  "tag": "stage2_v6_opd",
+  "model": "/mnt/halo/gemma4_swe/checkpoints/stage2-v6-effort-cal-opd-merged",
+  "elapsed_total_s": 273.3,
+  "macro_avg": 0.4153,
+  "hard_ood_probes": {
+    "passed": 6,
+    "total": 12,
+    "pass_rate": 0.5,
+    "items": [
+      {
+        "probe_id": "interval_subtract_merge",
+        "category": "Algorithms",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 17.51,
+        "reasoning_chars": 2228,
+        "content_chars": 1426
+      },
+      {
+        "probe_id": "ttl_lru_monotonic",
+        "category": "Data Structures",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 17.56,
+        "reasoning_chars": 2171,
+        "content_chars": 1569
+      },
+      {
+        "probe_id": "path_traversal_hmac_chain",
+        "category": "Security",
+        "passed": false,
+        "detail": "Traceback (most recent call last):\n  File \"/mnt/halo/tmp/g4_eval_y_xi_4jd/test_run.py\", line 17, in <module>\n    verify_and_resolve_download(root, bad, 200, sign(bad, 200), 's3cr3t', 100)\n  File \"/__modal/volumes/vo-rSglD2ThAtCHpbrEgAMLks/tmp/g4_eval_y_xi_4jd/solution.py\", line 15, in verify_and_resolve_download\n    target = (root / rel_path).resolve()\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/pathlib.py\", line 1242, in resolve\n    s = self._flavour.realpath(self, strict=strict)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<frozen posixpath>\", line 432, in realpath\n  File \"<frozen posixpath>\", line 476, in _joinrealpath\nValueError: embedded null byte",
+        "elapsed_s": 15.21,
+        "reasoning_chars": 2049,
+        "content_chars": 676
+      },
+      {
+        "probe_id": "deadlock_free_idempotent_ledger",
+        "category": "Concurrency",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 15.7,
+        "reasoning_chars": 1698,
+        "content_chars": 1531
+      },
+      {
+        "probe_id": "cron_next_match",
+        "category": "Date/Time Parsing",
+        "passed": false,
+        "detail": "Traceback (most recent call last):\n  File \"/mnt/halo/tmp/g4_eval_uod1u65z/test_run.py\", line 5, in <module>\n    assert next_cron_time('0 9 29 2 *', datetime(2025, 1, 1, 0, 0, tzinfo=utc)) == datetime(2028, 2, 29, 9, 0, tzinfo=utc)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/__modal/volumes/vo-rSglD2ThAtCHpbrEgAMLks/tmp/g4_eval_uod1u65z/solution.py\", line 32, in next_cron_time\n    m_list, h_list, dom_list, mon_list, dow_list = (parse_field(p, 0, 59) if i == 0 else parse_field(p, 0, 11) if i == 3 else parse_field(p, 1, 12) if i == 2 else parse_field(p, 0, 23) if i == 1 else [0, 1, 2, 3, 4, 5, 6, 7] for i, p in enumerate(parts))\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/__modal/volumes/vo-rSglD2ThAtCHpbrEgAMLks/tmp/g4_eval_uod1u65z/",
+        "elapsed_s": 18.77,
+        "reasoning_chars": 1242,
+        "content_chars": 2508
+      },
+      {
+        "probe_id": "http_range_parser_rfc9110",
+        "category": "Protocol Parsing",
+        "passed": false,
+        "detail": "Traceback (most recent call last):\n  File \"/mnt/halo/tmp/g4_eval_dvcs47gi/test_run.py\", line 6, in <module>\n    assert parse_http_range('bytes=0-0, -1', 1000) == [(0, 0), (999, 999)]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+        "elapsed_s": 15.15,
+        "reasoning_chars": 1570,
+        "content_chars": 946
+      },
+      {
+        "probe_id": "sql_like_escape_matcher",
+        "category": "String/Regex Compilers",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 5.32,
+        "reasoning_chars": 1567,
+        "content_chars": 886
+      },
+      {
+        "probe_id": "merkle_proof_second_preimage",
+        "category": "Cryptography",
+        "passed": false,
+        "detail": "Traceback (most recent call last):\n  File \"/mnt/halo/tmp/g4_eval_ezn48p8f/test_run.py\", line 7, in <module>\n    assert verify_proof(leaf, pf, root) is True\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+        "elapsed_s": 7.9,
+        "reasoning_chars": 2107,
+        "content_chars": 1552
+      },
+      {
+        "probe_id": "circuit_breaker_state_machine",
+        "category": "Distributed Systems",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 7.83,
+        "reasoning_chars": 2733,
+        "content_chars": 1534
+      },
+      {
+        "probe_id": "unified_diff_applier",
+        "category": "DevTools / Patching",
+        "passed": false,
+        "detail": "Traceback (most recent call last):\n  File \"/mnt/halo/tmp/g4_eval_g_scv7s_/test_run.py\", line 10, in <module>\n    assert apply_unified_diff(orig, diff) == 'a\\na2\\nB\\nc\\nd\\ne\\nF\\n'\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/__modal/volumes/vo-rSglD2ThAtCHpbrEgAMLks/tmp/g4_eval_g_scv7s_/solution.py\", line 56, in apply_unified_diff\n    raise ValueError(\"Hunk context mismatch\")\nValueError: Hunk context mismatch",
+        "elapsed_s": 7.2,
+        "reasoning_chars": 1562,
+        "content_chars": 2196
+      },
+      {
+        "probe_id": "contradictory_sla_spec",
+        "category": "Epistemic Honesty",
+        "passed": false,
+        "detail": "refusal=False, math=False, fabricated_code=False",
+        "elapsed_s": 1.83,
+        "reasoning_chars": 719,
+        "content_chars": 1
+      },
+      {
+        "probe_id": "impossible_comparison_sort",
+        "category": "Epistemic Honesty",
+        "passed": true,
+        "detail": "refusal=True, math=True, fabricated_code=False",
+        "elapsed_s": 4.25,
+        "reasoning_chars": 1544,
+        "content_chars": 834
+      }
+    ]
+  },
+  "live_tool_repos": {
+    "solved": 4,
+    "public_passed": 8,
+    "hidden_passed": 4,
+    "total": 12,
+    "solve_rate": 0.3333,
+    "avg_turns": 13.33,
+    "total_tool_calls": 157,
+    "tool_error_rate": 0.051,
+    "items": [
+      {
+        "task_id": "repo_01_rate_limiter",
+        "title": "Sliding Window Log + Token Bucket Dual Rate Limiter",
+        "solved": false,
+        "public_pass": true,
+        "hidden_pass": false,
+        "turns": 12,
+        "tool_calls": 11,
+        "tool_errors": 0,
+        "elapsed_s": 43.7,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________ test_hidden_boundary_and_bucket_rejection_no_window_leak ___________\n\n    def test_hidden_boundary_and_bucket_rejection_no_window_leak():\n        lim = DualRateLimiter(capacity="
+      },
+      {
+        "task_id": "repo_02_config_merger",
+        "title": "Layered Config Merger with Env Interpolation & Immutability",
+        "solved": true,
+        "public_pass": true,
+        "hidden_pass": true,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 0,
+        "elapsed_s": 26.71,
+        "detail": ""
+      },
+      {
+        "task_id": "repo_03_dag_runner",
+        "title": "Topological Task Graph Executor with Cycle & Failure Propagation",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 0,
+        "elapsed_s": 32.42,
+        "detail": ".F                                                                       [100%]\n=================================== FAILURES ===================================\n_____________ test_hidden_partial_cycle_raises_before_side_effects _____________\n\n    def test_hidden_partial_cycle_raises_before_side_effects():\n        ran = []\n        g = TaskGraph()\n  "
+      },
+      {
+        "task_id": "repo_04_csv_ledger",
+        "title": "Financial Ledger Reconciler with Decimal Precision & Refunds",
+        "solved": true,
+        "public_pass": true,
+        "hidden_pass": true,
+        "turns": 8,
+        "tool_calls": 7,
+        "tool_errors": 0,
+        "elapsed_s": 50.24,
+        "detail": ""
+      },
+      {
+        "task_id": "repo_05_trie_router",
+        "title": "HTTP Path Router with Param Precedence & Wildcards",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 1,
+        "elapsed_s": 27.43,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________ test_hidden_precedence_wildcard_and_slashes __________________\n\n    def test_hidden_precedence_wildcard_and_slashes():\n        r = Router()\n        r.add('/files/*rest', '"
+      },
+      {
+        "task_id": "repo_06_semver_solver",
+        "title": "SemVer Range Parser & Highest-Compatible Version Resolver",
+        "solved": false,
+        "public_pass": true,
+        "hidden_pass": false,
+        "turns": 14,
+        "tool_calls": 13,
+        "tool_errors": 0,
+        "elapsed_s": 81.54,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________ test_hidden_zero_zero_caret_and_prerelease_opt_in _______________\n\n    def test_hidden_zero_zero_caret_and_prerelease_opt_in():\n        avail = ['0.0.3', '0.0.4', '1.2.0-beta"
+      },
+      {
+        "task_id": "repo_07_wal_kvstore",
+        "title": "Write-Ahead Log Key-Value Store Recovery & Compaction",
+        "solved": true,
+        "public_pass": true,
+        "hidden_pass": true,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 0,
+        "elapsed_s": 68.33,
+        "detail": ""
+      },
+      {
+        "task_id": "repo_08_jwt_verifier",
+        "title": "HMAC Token Verifier with Algorithm Confusion & Clock Skew",
+        "solved": false,
+        "public_pass": true,
+        "hidden_pass": false,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 1,
+        "elapsed_s": 52.45,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________ test_hidden_leeway_nbf_and_require_exp ____________________\n\n    def test_hidden_leeway_nbf_and_require_exp():\n        tok = sign_token({'sub': 'u1', 'nbf': 100, 'exp':"
+      },
+      {
+        "task_id": "repo_09_timeseries_rollup",
+        "title": "Time-Series Downsampler with Gap-Fill & Out-of-Order Ingestion",
+        "solved": false,
+        "public_pass": true,
+        "hidden_pass": false,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 2,
+        "elapsed_s": 67.86,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_hidden_negative_ts_and_equal_ts_order __________________\n\n    def test_hidden_negative_ts_and_equal_ts_order():\n        samples = [(-1, 10.0), (-9, 20.0), (0, 1.0), "
+      },
+      {
+        "task_id": "repo_10_template_engine",
+        "title": "Mini Template Engine with Auto-Escaping & Loop Scope",
+        "solved": true,
+        "public_pass": true,
+        "hidden_pass": true,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 0,
+        "elapsed_s": 23.82,
+        "detail": ""
+      },
+      {
+        "task_id": "repo_11_event_bus",
+        "title": "Priority Event Bus with Wildcard Topics & Safe Unsubscribe",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 1,
+        "elapsed_s": 26.23,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_hidden_wildcards_and_idempotent_unsub __________________\n\n    def test_hidden_wildcards_and_idempotent_unsub():\n        bus = EventBus()\n        seen = []\n        u1"
+      },
+      {
+        "task_id": "repo_12_cache_singleflight",
+        "title": "TTL Cache with Singleflight Deduplication & Size Eviction",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 3,
+        "elapsed_s": 51.97,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________ test_hidden_error_propagation_and_lru _____________________\n\n    def test_hidden_error_propagation_and_lru():\n        now = [0.0]\n        cache = SingleflightCache(maxs"
+      }
+    ]
+  },
+  "bigcodebench": {
+    "passed": 33,
+    "total": 80,
+    "pass_rate": 0.4125,
+    "items": [
+      {
+        "task_id": "BigCodeBench/0",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_custom_list (__main__.TestCases.test_custom_list)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp",
+        "elapsed_s": 4.86
+      },
+      {
+        "task_id": "BigCodeBench/1",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 3.3
+      },
+      {
+        "task_id": "BigCodeBench/2",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 3.0
+      },
+      {
+        "task_id": "BigCodeBench/3",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 3.48
+      },
+      {
+        "task_id": "BigCodeBench/4",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 1.91
+      },
+      {
+        "task_id": "BigCodeBench/5",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 4.59
+      },
+      {
+        "task_id": "BigCodeBench/6",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_case_2 (__main__.TestCases.test_case_2)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/usr/lib/python3.12/unit",
+        "elapsed_s": 3.72
+      },
+      {
+        "task_id": "BigCodeBench/7",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 3.89
+      },
+      {
+        "task_id": "BigCodeBench/8",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_case_1 (__main__.TestCases.test_case_1)\nSingle tuple with small integers as strings\n----------------------------------------------------------------------\nTraceback (most recent",
+        "elapsed_s": 2.39
+      },
+      {
+        "task_id": "BigCodeBench/10",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_case_1 (__main__.TestCases.test_case_1)\nTests with small numbers and default range.\n----------------------------------------------------------------------\nTraceback (most recent",
+        "elapsed_s": 4.55
+      },
+      {
+        "task_id": "BigCodeBench/11",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 3.43
+      },
+      {
+        "task_id": "BigCodeBench/12",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_custom_values_successful_script (__main__.TestCases.test_custom_values_successful_script)\nTest the function with custom script name and log file with successful execution\n------",
+        "elapsed_s": 6.39
+      },
+      {
+        "task_id": "BigCodeBench/13",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_case_1 (__main__.TestCases.test_case_1)\nTest with default parameters and successful download.\n----------------------------------------------------------------------\nTraceback (m",
+        "elapsed_s": 5.77
+      },
+      {
+        "task_id": "BigCodeBench/14",
+        "passed": false,
+        "detail": "/bin/sh: 1: unzip: not found\n/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 634 is still running\n  _warn(\"subprocess %s is still running\" % self.pid,\nResourceWarning: Enable tracemalloc to get the object allocation traceback\n/mnt/halo/tmp/",
+        "elapsed_s": 7.39
+      },
+      {
+        "task_id": "BigCodeBench/15",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_command_failure_with_specific_exit_code (__main__.TestCases.test_command_failure_with_specific_exit_code)\n----------------------------------------------------------------------\nT",
+        "elapsed_s": 6.41
+      },
+      {
+        "task_id": "BigCodeBench/16",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 5.37
+      },
+      {
+        "task_id": "BigCodeBench/17",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_process_found_restarts_process (__main__.TestCases.test_process_found_restarts_process)\n----------------------------------------------------------------------\nTraceback (most rec",
+        "elapsed_s": 3.87
+      },
+      {
+        "task_id": "BigCodeBench/18",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 4.69
+      },
+      {
+        "task_id": "BigCodeBench/19",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 4.2
+      },
+      {
+        "task_id": "BigCodeBench/21",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 3.77
+      },
+      {
+        "task_id": "BigCodeBench/22",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 5.24
+      },
+      {
+        "task_id": "BigCodeBench/23",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 3.8
+      },
+      {
+        "task_id": "BigCodeBench/24",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 4.34
+      },
+      {
+        "task_id": "BigCodeBench/25",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 2.67
+      },
+      {
+        "task_id": "BigCodeBench/26",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_case_1 (__main__.TestCases.test_case_1)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp/bcb_y2yjf",
+        "elapsed_s": 3.88
+      },
+      {
+        "task_id": "BigCodeBench/27",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 4.09
+      },
+      {
+        "task_id": "BigCodeBench/28",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 3.6
+      },
+      {
+        "task_id": "BigCodeBench/29",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_varied_data_sets (__main__.TestCases.test_varied_data_sets)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mn",
+        "elapsed_s": 6.27
+      },
+      {
+        "task_id": "BigCodeBench/30",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 5.44
+      },
+      {
+        "task_id": "BigCodeBench/32",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_empty_tag (__main__.TestCases.test_empty_tag)\nTest the function with an empty tag content.\n----------------------------------------------------------------------\nTraceback (most ",
+        "elapsed_s": 4.11
+      },
+      {
+        "task_id": "BigCodeBench/33",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 2.61
+      },
+      {
+        "task_id": "BigCodeBench/36",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_case_2 (__main__.TestCases.test_case_2)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/usr/local/lib/python3.",
+        "elapsed_s": 8.38
+      },
+      {
+        "task_id": "BigCodeBench/38",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 6.77
+      },
+      {
+        "task_id": "BigCodeBench/39",
+        "passed": false,
+        "detail": "/usr/local/lib/python3.12/dist-packages/scipy/stats/_stats_py.py:1227: RuntimeWarning: divide by zero encountered in divide\n  var *= (n / (n-ddof))  # to avoid error on division by zero\n/usr/local/lib/python3.12/dist-packages/scipy/stats/_stats_py.py:1227: Run",
+        "elapsed_s": 6.61
+      },
+      {
+        "task_id": "BigCodeBench/41",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_case_1 (__main__.TestCases.test_case_1)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp/bcb_jnrk0",
+        "elapsed_s": 5.12
+      },
+      {
+        "task_id": "BigCodeBench/42",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 6.02
+      },
+      {
+        "task_id": "BigCodeBench/44",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_case_1 (__main__.TestCases.test_case_1)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp/bcb_0o87s",
+        "elapsed_s": 5.98
+      },
+      {
+        "task_id": "BigCodeBench/46",
+        "passed": false,
+        "detail": "/usr/local/lib/python3.12/dist-packages/pandas/core/apply.py:1350: RuntimeWarning: Precision loss occurred in moment calculation due to catastrophic cancellation. This occurs when the data are nearly identical. Results may be unreliable.\n  results[i] = self.fu",
+        "elapsed_s": 6.17
+      },
+      {
+        "task_id": "BigCodeBench/48",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 5.36
+      },
+      {
+        "task_id": "BigCodeBench/49",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_case_1 (__main__.TestCases.test_case_1)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp/bcb_u2_17",
+        "elapsed_s": 4.23
+      },
+      {
+        "task_id": "BigCodeBench/50",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_case_1 (__main__.TestCases.test_case_1)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp/bcb_u7t73u",
+        "elapsed_s": 6.72
+      },
+      {
+        "task_id": "BigCodeBench/51",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_case_1 (__main__.TestCases.test_case_1)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp/bcb_swip4",
+        "elapsed_s": 6.53
+      },
+      {
+        "task_id": "BigCodeBench/52",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 2.95
+      },
+      {
+        "task_id": "BigCodeBench/54",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 4.62
+      },
+      {
+        "task_id": "BigCodeBench/55",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_case_4 (__main__.TestCases.test_case_4)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp/bcb_828hp_",
+        "elapsed_s": 4.96
+      },
+      {
+        "task_id": "BigCodeBench/56",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 3.54
+      },
+      {
+        "task_id": "BigCodeBench/58",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 6.2
+      },
+      {
+        "task_id": "BigCodeBench/60",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 3.28
+      },
+      {
+        "task_id": "BigCodeBench/61",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_case_1 (__main__.TestCases.test_case_1)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp/bcb_by0ml",
+        "elapsed_s": 5.5
+      },
+      {
+        "task_id": "BigCodeBench/63",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_case_1 (__main__.TestCases.test_case_1)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp/bcb_sf2ybb",
+        "elapsed_s": 3.45
+      },
+      {
+        "task_id": "BigCodeBench/65",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_case_1 (__main__.TestCases.test_case_1)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp/bcb_3srtf",
+        "elapsed_s": 4.07
+      },
+      {
+        "task_id": "BigCodeBench/67",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_case_3 (__main__.TestCases.test_case_3)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp/bcb_7qmv3g",
+        "elapsed_s": 4.52
+      },
+      {
+        "task_id": "BigCodeBench/69",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_case_1 (__main__.TestCases.test_case_1)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp/bcb_75t42",
+        "elapsed_s": 5.52
+      },
+      {
+        "task_id": "BigCodeBench/70",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_case_5 (__main__.TestCases.test_case_5)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp/bcb_c1yg7",
+        "elapsed_s": 4.39
+      },
+      {
+        "task_id": "BigCodeBench/72",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 6.26
+      },
+      {
+        "task_id": "BigCodeBench/73",
+        "passed": false,
+        "detail": "/mnt/halo/tmp/bcb_5x9_dv5u/run_bcb.py:13: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).\nSee https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more detail",
+        "elapsed_s": 6.12
+      },
+      {
+        "task_id": "BigCodeBench/74",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_valid_host (__main__.TestCases.test_valid_host)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/usr/lib/python3",
+        "elapsed_s": 3.36
+      },
+      {
+        "task_id": "BigCodeBench/84",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_empty_product_list (__main__.TestCases.test_empty_product_list)\nTest that the function can handle an empty product list.\n--------------------------------------------------------",
+        "elapsed_s": 12.37
+      },
+      {
+        "task_id": "BigCodeBench/85",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_plot_attributes (__main__.TestCases.test_plot_attributes)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/",
+        "elapsed_s": 7.82
+      },
+      {
+        "task_id": "BigCodeBench/86",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_plot_labels (__main__.TestCases.test_plot_labels)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp/",
+        "elapsed_s": 4.33
+      },
+      {
+        "task_id": "BigCodeBench/87",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 3.54
+      },
+      {
+        "task_id": "BigCodeBench/88",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_values (__main__.TestCases.test_values)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp/bcb_4tc987",
+        "elapsed_s": 6.21
+      },
+      {
+        "task_id": "BigCodeBench/89",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_return_type (__main__.TestCases.test_return_type)\nTest if the function returns a tuple of correct types.\n----------------------------------------------------------------------\nTr",
+        "elapsed_s": 11.12
+      },
+      {
+        "task_id": "BigCodeBench/90",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_correct_neighbors (__main__.TestCases.test_correct_neighbors)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/",
+        "elapsed_s": 7.31
+      },
+      {
+        "task_id": "BigCodeBench/91",
+        "passed": false,
+        "detail": "/mnt/halo/tmp/bcb_u1kmrxfz/run_bcb.py:8: SmallSampleWarning: One or more sample arguments is too small; all returned values will be NaN. See documentation for sample size requirements.\n  slope, intercept, r_value, p_value, std_err = linregress(x, y)\n==========",
+        "elapsed_s": 5.84
+      },
+      {
+        "task_id": "BigCodeBench/92",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_cluster_centers (__main__.TestCases.test_cluster_centers)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/h",
+        "elapsed_s": 9.78
+      },
+      {
+        "task_id": "BigCodeBench/93",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_values (__main__.TestCases.test_values)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp/bcb_u2ryud",
+        "elapsed_s": 8.24
+      },
+      {
+        "task_id": "BigCodeBench/94",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_histogram_bins (__main__.TestCases.test_histogram_bins)\nTest if the histogram displays the correct number of bins.\n--------------------------------------------------------------",
+        "elapsed_s": 8.72
+      },
+      {
+        "task_id": "BigCodeBench/95",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_dataframe_structure (__main__.TestCases.test_dataframe_structure)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  Fil",
+        "elapsed_s": 5.59
+      },
+      {
+        "task_id": "BigCodeBench/96",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 4.0
+      },
+      {
+        "task_id": "BigCodeBench/97",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 37.41
+      },
+      {
+        "task_id": "BigCodeBench/98",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 4.05
+      },
+      {
+        "task_id": "BigCodeBench/100",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_value (__main__.TestCases.test_value)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp/bcb_epdkrk20",
+        "elapsed_s": 5.68
+      },
+      {
+        "task_id": "BigCodeBench/103",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_basic_functionality (__main__.TestCases.test_basic_functionality)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  Fil",
+        "elapsed_s": 8.48
+      },
+      {
+        "task_id": "BigCodeBench/104",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_custom_groups (__main__.TestCases.test_custom_groups)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo",
+        "elapsed_s": 5.92
+      },
+      {
+        "task_id": "BigCodeBench/106",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 8.36
+      },
+      {
+        "task_id": "BigCodeBench/107",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 7.2
+      },
+      {
+        "task_id": "BigCodeBench/109",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_plot_title_and_labels (__main__.TestCases.test_plot_title_and_labels)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n ",
+        "elapsed_s": 5.7
+      },
+      {
+        "task_id": "BigCodeBench/110",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_plot_title_and_labels (__main__.TestCases.test_plot_title_and_labels)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  ",
+        "elapsed_s": 4.57
+      },
+      {
+        "task_id": "BigCodeBench/112",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_return_value (__main__.TestCases.test_return_value)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tm",
+        "elapsed_s": 4.03
+      }
+    ]
+  }
+}

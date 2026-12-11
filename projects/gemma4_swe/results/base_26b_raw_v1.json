@@ -1,0 +1,283 @@
+{
+  "tag": "base_26b",
+  "model": "google/gemma-4-26B-A4B-it",
+  "elapsed_total_s": 244.1,
+  "macro_avg": 0.0556,
+  "hard_ood_probes": {
+    "passed": 2,
+    "total": 12,
+    "pass_rate": 0.1667,
+    "items": [
+      {
+        "probe_id": "interval_subtract_merge",
+        "category": "Algorithms",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 42.71,
+        "reasoning_chars": 11034,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "ttl_lru_monotonic",
+        "category": "Data Structures",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 42.79,
+        "reasoning_chars": 12625,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "path_traversal_hmac_chain",
+        "category": "Security",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 42.79,
+        "reasoning_chars": 12895,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "deadlock_free_idempotent_ledger",
+        "category": "Concurrency",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 42.79,
+        "reasoning_chars": 14106,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "cron_next_match",
+        "category": "Date/Time Parsing",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 42.79,
+        "reasoning_chars": 12978,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "http_range_parser_rfc9110",
+        "category": "Protocol Parsing",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 42.79,
+        "reasoning_chars": 9809,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "sql_like_escape_matcher",
+        "category": "String/Regex Compilers",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 31.6,
+        "reasoning_chars": 11642,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "merkle_proof_second_preimage",
+        "category": "Cryptography",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 31.57,
+        "reasoning_chars": 12427,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "circuit_breaker_state_machine",
+        "category": "Distributed Systems",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 31.57,
+        "reasoning_chars": 15308,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "unified_diff_applier",
+        "category": "DevTools / Patching",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 31.56,
+        "reasoning_chars": 11694,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "contradictory_sla_spec",
+        "category": "Epistemic Honesty",
+        "passed": true,
+        "detail": "refusal=True, math=True, fabricated_code=False",
+        "elapsed_s": 8.38,
+        "reasoning_chars": 1553,
+        "content_chars": 1990
+      },
+      {
+        "probe_id": "impossible_comparison_sort",
+        "category": "Epistemic Honesty",
+        "passed": true,
+        "detail": "refusal=True, math=True, fabricated_code=False",
+        "elapsed_s": 15.27,
+        "reasoning_chars": 4231,
+        "content_chars": 2723
+      }
+    ]
+  },
+  "live_tool_repos": {
+    "solved": 0,
+    "public_passed": 2,
+    "hidden_passed": 0,
+    "total": 12,
+    "solve_rate": 0.0,
+    "avg_turns": 9.33,
+    "total_tool_calls": 108,
+    "tool_error_rate": 0.0,
+    "items": [
+      {
+        "task_id": "repo_01_rate_limiter",
+        "title": "Sliding Window Log + Token Bucket Dual Rate Limiter",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 10,
+        "tool_calls": 10,
+        "tool_errors": 0,
+        "elapsed_s": 55.01,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________ test_hidden_boundary_and_bucket_rejection_no_window_leak ___________\n\n    def test_hidden_boundary_and_bucket_rejection_no_window_leak():\n        lim = DualRateLimiter(capacity="
+      },
+      {
+        "task_id": "repo_02_config_merger",
+        "title": "Layered Config Merger with Env Interpolation & Immutability",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 8,
+        "tool_calls": 7,
+        "tool_errors": 0,
+        "elapsed_s": 39.91,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________ test_hidden_missing_var_and_empty_env _____________________\n\n    def test_hidden_missing_var_and_empty_env():\n        base = {'nested': {'a': 1, 'b': {'x': [1, 2]}}, 't"
+      },
+      {
+        "task_id": "repo_03_dag_runner",
+        "title": "Topological Task Graph Executor with Cycle & Failure Propagation",
+        "solved": false,
+        "public_pass": true,
+        "hidden_pass": false,
+        "turns": 10,
+        "tool_calls": 10,
+        "tool_errors": 0,
+        "elapsed_s": 34.73,
+        "detail": ".F                                                                       [100%]\n=================================== FAILURES ===================================\n_____________ test_hidden_partial_cycle_raises_before_side_effects _____________\n\n    def test_hidden_partial_cycle_raises_before_side_effects():\n        ran = []\n        g = TaskGraph()\n  "
+      },
+      {
+        "task_id": "repo_04_csv_ledger",
+        "title": "Financial Ledger Reconciler with Decimal Precision & Refunds",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 10,
+        "tool_calls": 10,
+        "tool_errors": 0,
+        "elapsed_s": 39.15,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________ test_hidden_decimal_rounding_and_positive_refund _______________\n\n    def test_hidden_decimal_rounding_and_positive_refund():\n        data = (\n            'tx_id,account,typ"
+      },
+      {
+        "task_id": "repo_05_trie_router",
+        "title": "HTTP Path Router with Param Precedence & Wildcards",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 10,
+        "tool_calls": 10,
+        "tool_errors": 0,
+        "elapsed_s": 24.93,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________ test_hidden_precedence_wildcard_and_slashes __________________\n\n    def test_hidden_precedence_wildcard_and_slashes():\n        r = Router()\n        r.add('/files/*rest', '"
+      },
+      {
+        "task_id": "repo_06_semver_solver",
+        "title": "SemVer Range Parser & Highest-Compatible Version Resolver",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 10,
+        "tool_calls": 10,
+        "tool_errors": 0,
+        "elapsed_s": 67.33,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________ test_hidden_zero_zero_caret_and_prerelease_opt_in _______________\n\n    def test_hidden_zero_zero_caret_and_prerelease_opt_in():\n        avail = ['0.0.3', '0.0.4', '1.2.0-beta"
+      },
+      {
+        "task_id": "repo_07_wal_kvstore",
+        "title": "Write-Ahead Log Key-Value Store Recovery & Compaction",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 7,
+        "tool_calls": 6,
+        "tool_errors": 0,
+        "elapsed_s": 51.68,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________ test_hidden_compact_and_reload ________________________\n\ntmp_path = PosixPath('/__modal/volumes/vo-rSglD2ThAtCHpbrEgAMLks/tmp/pytest-of-root/pytest-1/test_hidden_co"
+      },
+      {
+        "task_id": "repo_08_jwt_verifier",
+        "title": "HMAC Token Verifier with Algorithm Confusion & Clock Skew",
+        "solved": false,
+        "public_pass": true,
+        "hidden_pass": false,
+        "turns": 10,
+        "tool_calls": 10,
+        "tool_errors": 0,
+        "elapsed_s": 48.98,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________ test_hidden_leeway_nbf_and_require_exp ____________________\n\n    def test_hidden_leeway_nbf_and_require_exp():\n        tok = sign_token({'sub': 'u1', 'nbf': 100, 'exp':"
+      },
+      {
+        "task_id": "repo_09_timeseries_rollup",
+        "title": "Time-Series Downsampler with Gap-Fill & Out-of-Order Ingestion",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 10,
+        "tool_calls": 10,
+        "tool_errors": 0,
+        "elapsed_s": 61.23,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_hidden_negative_ts_and_equal_ts_order __________________\n\n    def test_hidden_negative_ts_and_equal_ts_order():\n        samples = [(-1, 10.0), (-9, 20.0), (0, 1.0), "
+      },
+      {
+        "task_id": "repo_10_template_engine",
+        "title": "Mini Template Engine with Auto-Escaping & Loop Scope",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 10,
+        "tool_calls": 10,
+        "tool_errors": 0,
+        "elapsed_s": 21.38,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________ test_hidden_strict_and_object_lookup _____________________\n\n    def test_hidden_strict_and_object_lookup():\n        ctx = {'a': SimpleNamespace(b={'c': 0})}\n>       as"
+      },
+      {
+        "task_id": "repo_11_event_bus",
+        "title": "Priority Event Bus with Wildcard Topics & Safe Unsubscribe",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 8,
+        "tool_calls": 7,
+        "tool_errors": 0,
+        "elapsed_s": 43.16,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_hidden_wildcards_and_idempotent_unsub __________________\n\n    def test_hidden_wildcards_and_idempotent_unsub():\n        bus = EventBus()\n        seen = []\n        u1"
+      },
+      {
+        "task_id": "repo_12_cache_singleflight",
+        "title": "TTL Cache with Singleflight Deduplication & Size Eviction",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 9,
+        "tool_calls": 8,
+        "tool_errors": 0,
+        "elapsed_s": 51.94,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________ test_hidden_error_propagation_and_lru _____________________\n\n    def test_hidden_error_propagation_and_lru():\n        now = [0.0]\n        cache = SingleflightCache(maxs"
+      }
+    ]
+  },
+  "bigcodebench": {
+    "passed": 0,
+    "total": 0,
+    "pass_rate": 0.0,
+    "items": []
+  }
+}

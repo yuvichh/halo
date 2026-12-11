@@ -1,0 +1,128 @@
+# Thought-calibrated SFT and Reverse-KL self-distillation for Gemma-4-26B-A4B software engineering
+
+Team lead: `@yuvichh`
+Track: `ft-gemma` · Partner track: `modal` · Base model: `google/gemma-4-26B-A4B-it`
+
+## What I built and why
+
+Base `google/gemma-4-26B-A4B-it` writes long reasoning traces that exhaust token budgets before emitting code. Under greedy decoding at `reasoning_effort="medium"`, it truncates 9 of 12 hard out-of-distribution engineering probes at 8,192 tokens and emits empty code on 28 of 80 BigCodeBench v0.1.4 tasks at 6,144 tokens. Its three-suite software engineering macro pass rate is 28.75%, and its seven-suite average is 51.8%.
+
+I post-trained `google/gemma-4-26B-A4B-it` with Halo into a concise software engineering and OpenCode tool-use model on a single NVIDIA H200 GPU. Stage 1 runs attention-only LoRA supervised fine-tuning (`r=64, alpha=128`) on 657 thought-calibrated examples. Stage 2 runs Halo's privileged Reverse-KL self-distillation (`scripts/training/distillation/self_distill.py`) on 260 strictly disjoint examples with gold patches injected only into the teacher context.
+
+The Stage 2 checkpoint (`stage2-v2-opd`) eliminates truncation on both coding benchmarks: 0 of 12 OOD probes and 0 of 80 BigCodeBench tasks truncate. It raises the three-suite software engineering macro pass rate from 28.75% to 54.72% under greedy decoding on 1x H200, a gain of 26.0 percentage points. Across all seven execution-verified suites (190 tasks total), the overall average climbs from 51.8% to 61.7%. General math rises from 37.5% to 75.0% on GSM8K, and instruction following rises from 45.0% to 70.0% on IFEval.
+
+A second 24K-context, 100% on-policy checkpoint (`stage2-v6-opd`) trained with zero missing-reasoning turns reaches 87.5% on GSM8K and 74.6% on the four-suite real-world OpenCode harness. It serves live at 256K context on Modal for interactive OpenCode sessions.
+
+## Method
+
+Every training run kept the 128 MoE experts and router frozen. LoRA (`r=64, alpha=128, dropout=0.0`) targeted `q_proj`, `k_proj`, `v_proj` and `o_proj` with `moe_balancing: none`, `attn_implementation: sdpa`, `bf16: true` and `train_on_completions_only: true`. All runs used `jinja-templates/gemma4/gemma4-reasoning-effort.jinja`. Keeping the experts untouched prevented routing collapse and avoided forgetting on math and instruction following.
+
+### Thought-budget calibration
+
+In v1, mixing 562 `open-r1/codeforces-cots` DeepSeek-R1 trajectories with a median thought length of 12,961 characters caused Gemma-4 to overthink on every prompt. All 12 OOD probes truncated with empty answers and 77 of 80 BigCodeBench tasks emitted no code. The three-suite macro fell from 28.75% to 4.0%.
+
+In v2 (`projects/gemma4_swe/data_pipeline_v2.py`), I removed all DeepSeek-R1 traces and built a 657-row SFT split plus a strictly disjoint 260-row OPD split aligned to `reasoning_effort="medium"`:
+
+- 295 SFT and 75 OPD concise multi-harness tool trajectories from `nvidia/Open-SWE-Traces` v2.0, filtered to `resolved == 1` Python repos, capped at 1,800 characters per thought turn and normalized to native Gemma-4 tool calls.
+- 372 SFT and 205 OPD on-policy execution-verified coding completions harvested from `google/gemma-4-26B-A4B-it` at `reasoning_effort="low"` over `KodCode/KodCode-V1` and `PrimeIntellect/verifiable-coding-problems`, filtered by sandbox unit tests at an 82.7% SFT and 82.0% OPD pass rate, then distilled into `reasoning_effort="medium"`.
+- 24 concise epistemic honesty and mathematical impossibility refusal examples disjoint from the two evaluation impossibility probes.
+
+Median thought length across the v2 SFT set is 197 characters, with a maximum of 2,081 characters.
+
+### Two-stage Halo training
+
+Stage 1 (`projects/gemma4_swe/configs/stage1_v2_sft_gemma4_26b_a4b.yaml`) runs `scripts/training/sft.py` for 2 epochs at `lr=5e-5` with a cosine schedule, effective batch size 16 and `max_length=10240` on 1x H200. I then merge the LoRA adapter into bf16 weights.
+
+Stage 2 (`projects/gemma4_swe/configs/stage2_v2_opd_gemma4_26b_a4b.yaml`) runs `scripts/training/distillation/self_distill.py` for 1 epoch at `lr=3e-5` on the merged Stage 1 weights. It uses `sdpg_loss: reverse_kl`, `sdpg_beta_base: 1.0`, `opd_exclude_eos: true`, `use_chunked_distillation_loss: true`, `confidence_weight_opd: true` and `confidence_power: 1.5`. The teacher receives the reference patch or verified solution in a privileged hint appended to the final user turn while the student sees only the unhinted prompt.
+
+Adding a third offline DAPO stage (`stage3-v2-dapo`) on top of Stage 2 dropped the three-suite macro from 54.72% to 38.8%, so I stopped at Stage 2 OPD.
+
+### Long-context OpenCode ablations and serving fix
+
+Real OpenCode client payloads send about 18,200 prompt tokens on Turn 1 and omit `reasoning_effort`. Across v3, v4, v5 and v6 at 24,576-token context on 1x H200, I isolated four behaviors:
+
+- Uncalibrated long-context turns with missing reasoning channels (`no_rc`) reintroduced OOD and BigCodeBench truncation in v3 and v4.
+- Lowering LoRA rank to `r=32` at `lr=3.5e-5` with 225 `medium` rows in v5 collapsed BigCodeBench to 9 of 80 with 65 empty-code truncations. Halo Stage 2 Reverse-KL OPD alone still lifted v5 live multi-file repos from 1 of 12 to 4 of 12 and long-context repos from 1 of 6 to 4 of 6.
+- Restoring `r=64`, `lr=5e-5` and all 418 `medium` rows with zero `no_rc` turns across 1,580 assistant turns in v6 eliminated OOD truncation at 0 of 12, raised BigCodeBench to 35 of 80 after SFT and 33 of 80 after OPD, and reached 35 of 40 on GSM8K.
+- Setting `effective_effort = reasoning_effort or "medium"` in `projects/gemma4_swe/gemma4-opencode-serve.jinja` keeps vLLM's streaming Gemma-4 tool parser aligned when OpenCode omits `reasoning_effort`.
+
+## Results
+
+### Controlled 14-checkpoint ablation on 1x H200
+
+All 14 checkpoints were scored on 1x H200 using vLLM with `--enable-auto-tool-choice --tool-call-parser gemma4 --reasoning-parser gemma4` and `jinja-templates/gemma4/gemma4-reasoning-effort.jinja`. Every task is execution-verified in isolated Python or pytest harnesses, except IFEval, which uses deterministic programmatic checkers.
+
+| Checkpoint | Hard OOD (12) | OOD trunc | Live repos (12) | BigCodeBench (80) | BCB no code | 3-suite avg | OC action (20) | LongCtx repos (6) | GSM8K (40) | IFEval (20) | 7-suite all |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Base 26B | 2/12 (16.7%) | 9 | 4/12 (33.3%) | 29/80 (36.3%) | 28 | 28.8% | 20/20 | 5/6 | 15/40 (37.5%) | 9/20 (45.0%) | 51.8% |
+| v1 SFT (R1 CoT) | 0/12 (0.0%) | 12 | 1/12 (8.3%) | 3/80 (3.8%) | 77 | 4.0% | n/a | n/a | n/a | n/a | n/a |
+| v1 OPD (R1 CoT) | 0/12 (0.0%) | 12 | 2/12 (16.7%) | 2/80 (2.5%) | 78 | 6.4% | n/a | n/a | n/a | n/a | n/a |
+| v2 Stage 1 SFT | 7/12 (58.3%) | 2 | 4/12 (33.3%) | 36/80 (45.0%) | 0 | 45.6% | n/a | n/a | n/a | n/a | n/a |
+| v2 Stage 2 OPD | 9/12 (75.0%) | 0 | 5/12 (41.7%) | 38/80 (47.5%) | 0 | 54.7% | 20/20 | 2/6 | 30/40 (75.0%) | 14/20 (70.0%) | 61.7% |
+| v2 Stage 3 DAPO | 6/12 (50.0%) | 0 | 3/12 (25.0%) | 33/80 (41.3%) | 3 | 38.8% | n/a | n/a | n/a | n/a | n/a |
+| v3 Stage 1 SFT | 4/12 (33.3%) | 5 | 2/12 (16.7%) | 28/80 (35.0%) | 25 | 28.3% | 20/20 | 3/6 | 18/40 (45.0%) | 13/20 (65.0%) | 48.3% |
+| v3 Stage 2 OPD | 4/12 (33.3%) | 5 | 4/12 (33.3%) | 31/80 (38.8%) | 25 | 35.1% | 20/20 | 2/6 | 24/40 (60.0%) | 11/20 (55.0%) | 49.4% |
+| v4 Stage 1 SFT | n/a | n/a | n/a | n/a | n/a | n/a | 20/20 | 2/6 | 23/40 (57.5%) | 11/20 (55.0%) | n/a |
+| v4 Stage 2 OPD | n/a | n/a | n/a | n/a | n/a | n/a | 20/20 | 2/6 | 29/40 (72.5%) | 12/20 (60.0%) | n/a |
+| v5 Stage 1 SFT (r=32) | 4/12 (33.3%) | 7 | 1/12 (8.3%) | 9/80 (11.3%) | 65 | 17.6% | 20/20 | 1/6 | 28/40 (70.0%) | 12/20 (60.0%) | 39.1% |
+| v5 Stage 2 OPD (r=32) | 5/12 (41.7%) | 6 | 4/12 (33.3%) | 9/80 (11.3%) | 60 | 28.7% | 20/20 | 4/6 | 30/40 (75.0%) | 12/20 (60.0%) | 53.4% |
+| v6 Stage 1 SFT (r=64) | 7/12 (58.3%) | 0 | 3/12 (25.0%) | 35/80 (43.8%) | 1 | 42.4% | 20/20 | 3/6 | 28/40 (70.0%) | 12/20 (60.0%) | 57.0% |
+| v6 Stage 2 OPD (r=64) | 6/12 (50.0%) | 0 | 4/12 (33.3%) | 33/80 (41.3%) | 1 | 41.5% | 20/20 | 3/6 | 35/40 (87.5%) | 12/20 (60.0%) | 58.1% |
+
+### Three-seed competition evaluation
+
+Running `projects/gemma4_swe/run_competition_eval.py` across seeds 42, 100 and 2026 at temperature 0.2 on 1x H200 (190 tasks per seed, 570 runs per model) shows a 13.45-point overall gain and a 2.84x wall-clock speedup for `stage2-v2-opd` over `google/gemma-4-26B-A4B-it`. Every `v2 OPD` seed (67.43%, 66.04%, 62.50%) exceeds every base seed (51.25%, 56.25%, 48.12%).
+
+| Suite (tasks per seed) | Base 26B (mean ± std) | Halo v2 OPD (mean ± std) | Halo v6 OPD (mean ± std) | v2 OPD vs Base |
+|---|---:|---:|---:|---:|
+| 7-suite overall macro (190) | 51.87% ± 4.10% | 65.32% ± 2.54% | 52.94% ± 4.42% | +13.45 pts |
+| 3-suite SWE/coding macro (104) | 36.48% ± 1.26% | 47.13% ± 1.03% | 44.21% ± 7.40% | +10.65 pts |
+| Hard OOD engineering probes (12) | 30.55% ± 4.81% | 61.11% ± 4.82% | 61.11% ± 9.62% | +30.56 pts |
+| Live OpenCode-tool repos (12) | 38.89% ± 4.82% | 36.11% ± 4.82% | 27.78% ± 12.73% | -2.78 pts |
+| BigCodeBench v0.1.4 (80) | 40.00% ± 1.25% | 44.17% ± 1.91% | 43.75% ± 1.25% | +4.17 pts |
+| 4-suite OpenCode-Real macro (86) | 67.27% ± 8.65% | 83.52% ± 5.61% | 61.67% ± 1.74% | +16.25 pts |
+| OpenCode 18K Turn-1 action (20) | 100.00% ± 0.00% | 100.00% ± 0.00% | 100.00% ± 0.00% | 0.00 pts |
+| LongCtx 20K OpenCode repos (6) | 55.55% ± 25.46% | 72.22% ± 19.24% | 16.67% ± 0.00% | +16.67 pts |
+| GSM8K test math (40) | 42.50% ± 4.33% | 85.00% ± 4.33% | 75.00% ± 8.66% | +42.50 pts |
+| IFEval instruction checks (20) | 50.00% ± 0.00% | 71.67% ± 2.89% | 61.67% ± 2.89% | +21.67 pts |
+| Wall-clock time for 3 seeds | 53.8 min | 19.0 min | 21.3 min | 2.84x faster |
+
+## Limitations and regressions
+
+- Long-context Suite B (`longctx_live_repos`, 6 repos) dropped from 5 of 6 on Base 26B to 2 of 6 on `v2 OPD` and 3 of 6 on `v6 OPD`. Turn-by-turn traces showed that `eval_opencode_real.py` told the agent `Working directory: /workspace/project` and stripped `/workspace/project/` in `read`, `edit` and `write`, whereas `bash` did not rewrite `/workspace/project` to the temporary workspace path. Fine-tuned checkpoints followed the `<env>` directive and lost turns hitting `No such file or directory` inside `bash`. I kept the harness unchanged so all 14 checkpoints remained comparable.
+- Stage 3 offline DAPO (`stage3-v2-dapo`) reduced performance across all three coding suites compared with Stage 2 OPD, dropping from 54.7% to 38.8%.
+- All training and evaluation ran on a single NVIDIA H200 GPU with LoRA on attention projections only; full-parameter fine-tuning and multi-node expert parallelism were not tested.
+- BigCodeBench evaluation covers the first 80 v0.1.4 Instruct tasks whose Python libraries are installed in the evaluation container, rather than all 1,140 tasks.
+
+## How to reproduce
+
+Run the single-command three-seed evaluator on any public Halo image with 1x H200:
+
+```bash
+python3 projects/gemma4_swe/run_competition_eval.py \
+  --model google/gemma-4-26B-A4B-it \
+  --seeds 42,100,2026 \
+  --temperature 0.2 \
+  --out results_base_26b.json
+```
+
+Replace `--model` with the public HuggingFace checkpoint ID once published to measure the fine-tuned model under identical settings.
+
+Training commands on 1x H200:
+
+```bash
+python3 scripts/training/sft.py projects/gemma4_swe/configs/stage1_v2_sft_gemma4_26b_a4b.yaml
+python3 scripts/training/distillation/self_distill.py projects/gemma4_swe/configs/stage2_v2_opd_gemma4_26b_a4b.yaml
+```
+
+## Platforms used
+
+- **Modal:** Ran every GPU and CPU workload in `projects/gemma4_swe/modal_app.py`. This included six dataset-building and on-policy harvesting runs, 14 Halo SFT, Reverse-KL OPD and DAPO training and adapter-merge jobs on 1x NVIDIA H200 GPUs (about 15 minutes per SFT run and 4 minutes per OPD run), 22 single-seed and three-seed vLLM evaluations across seven suites on 1x H200, and the live scale-to-zero 256K-context OpenCode vLLM endpoint (`serve_opencode`). A shared Modal Volume (`veridoc-halo-runs`) stored datasets, merged checkpoints and evaluation JSONs across ephemeral H200 containers.
+- **Hugging Face:** Hosted `google/gemma-4-26B-A4B-it`, the public source datasets (`nvidia/Open-SWE-Traces`, `KodCode/KodCode-V1`, `PrimeIntellect/verifiable-coding-problems`, `bigcode/bigcodebench`, `openai/gsm8k`), and the published fine-tuned checkpoint and training datasets.
+
+## Third-party materials
+
+- Base model: `google/gemma-4-26B-A4B-it` under the Gemma Terms of Use.
+- Training framework and chat template: White Circle Halo (`scripts/training/sft.py`, `scripts/training/distillation/self_distill.py`, `jinja-templates/gemma4/gemma4-reasoning-effort.jinja`).
+- Source datasets: `nvidia/Open-SWE-Traces` v2.0, `KodCode/KodCode-V1`, `PrimeIntellect/verifiable-coding-problems`, `open-r1/codeforces-cots` in the v1 ablation only, `bigcode/bigcodebench` v0.1.4 and `openai/gsm8k`.
+- Inference server: vLLM with native Gemma-4 tool-call and reasoning parsers.

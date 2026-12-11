@@ -867,6 +867,314 @@ def eval_opencode_real(
             proc.kill()
 
 
+@app.function(
+    image=vllm_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=49152,
+    volumes={"/mnt/halo": volume},
+    timeout=60 * 60,
+)
+def harvest_v4_data(
+    model_path: str = BASE_MODEL,
+    out_dir: str = "/mnt/halo/gemma4_swe/data_v4",
+    v2_dir: str = "/mnt/halo/gemma4_swe/data_v2",
+    repo_candidates: int = 340,
+    turn1_target: int = 120,
+    workers: int = 16,
+    seed: int = 404,
+) -> dict:
+    """v4 H200 vLLM harvester: 100% On-Policy Gemma-4 multi-turn long-context OpenCode + Turn-1 grounding."""
+    _ensure_dirs()
+    if "/workspace" not in sys.path:
+        sys.path.insert(0, "/workspace")
+
+    proc, served_model = _start_local_vllm(model_path=model_path, max_model_len=65536)
+    try:
+        from projects.gemma4_swe.data_pipeline_v4 import harvest_and_build_v4
+
+        summary = harvest_and_build_v4(
+            base_url="http://127.0.0.1:8000/v1",
+            model=served_model,
+            out_dir=Path(out_dir),
+            v2_dir=Path(v2_dir),
+            template_path=Path(CHAT_TEMPLATE_CONTAINER),
+            repo_candidates=repo_candidates,
+            turn1_target=turn1_target,
+            workers=workers,
+            seed=seed,
+        )
+        volume.commit()
+        return summary
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=15)
+        except Exception:
+            proc.kill()
+
+
+@app.function(
+    image=train_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=4 * 3600,
+)
+def train_sft_v4(
+    num_train_epochs: float = 2.0,
+    learning_rate: float = 4.0e-5,
+) -> None:
+    """Stage 1 v4: 100% On-Policy Long-Context OpenCode + Concise Coding SFT on 1x H200."""
+    _ensure_dirs()
+    _run_cmd(
+        [
+            "python3",
+            "scripts/training/sft.py",
+            "projects/gemma4_swe/configs/stage1_v4_onpolicy_sft_gemma4_26b_a4b.yaml",
+            f"--num_train_epochs={num_train_epochs}",
+            f"--learning_rate={learning_rate}",
+        ]
+    )
+    volume.commit()
+
+
+@app.function(
+    image=train_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=4 * 3600,
+)
+def train_opd_v4(
+    model_path: str = "/mnt/halo/gemma4_swe/checkpoints/stage1-v4-onpolicy-sft-merged",
+    num_train_epochs: float = 1.0,
+    learning_rate: float = 2.5e-5,
+) -> None:
+    """Stage 2 v4: 100% On-Policy Privileged Reverse-KL Self-Distillation (Halo SDPG) on 1x H200."""
+    _ensure_dirs()
+    _run_cmd(
+        [
+            "python3",
+            "scripts/training/distillation/self_distill.py",
+            "projects/gemma4_swe/configs/stage2_v4_onpolicy_opd_gemma4_26b_a4b.yaml",
+            f"--model_name_or_path={model_path}",
+            f"--num_train_epochs={num_train_epochs}",
+            f"--learning_rate={learning_rate}",
+        ]
+    )
+    volume.commit()
+
+
+@app.function(
+    image=cpu_image,
+    cpu=4.0,
+    memory=16384,
+    volumes={"/mnt/halo": volume},
+    timeout=30 * 60,
+)
+def build_v5_data(
+    out_dir: str = "/mnt/halo/gemma4_swe/data_v5",
+    v2_dir: str = "/mnt/halo/gemma4_swe/data_v2",
+    v4_dir: str = "/mnt/halo/gemma4_swe/data_v4",
+    seed: int = 505,
+) -> dict:
+    """v5 CPU builder: Zero-no_rc 100% On-Policy Long-Context OpenCode + Concise Coding SFT & OPD datasets."""
+    _ensure_dirs()
+    from projects.gemma4_swe.data_pipeline_v5 import build_v5_from_v4_and_v2
+
+    summary = build_v5_from_v4_and_v2(
+        out_dir=Path(out_dir),
+        v2_dir=Path(v2_dir),
+        v4_dir=Path(v4_dir),
+        template_path=Path(CHAT_TEMPLATE_CONTAINER),
+        seed=seed,
+    )
+    volume.commit()
+    return summary
+
+
+@app.function(
+    image=train_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=4 * 3600,
+)
+def train_sft_v5(
+    num_train_epochs: float = 2.0,
+    learning_rate: float = 3.5e-5,
+) -> None:
+    """Stage 1 v5: Zero-no_rc 100% On-Policy Long-Context OpenCode + Concise Coding SFT (LoRA r=32) on 1x H200."""
+    _ensure_dirs()
+    _run_cmd(
+        [
+            "python3",
+            "scripts/training/sft.py",
+            "projects/gemma4_swe/configs/stage1_v5_zero_norc_sft_gemma4_26b_a4b.yaml",
+            f"--num_train_epochs={num_train_epochs}",
+            f"--learning_rate={learning_rate}",
+        ]
+    )
+    volume.commit()
+
+
+@app.function(
+    image=train_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=4 * 3600,
+)
+def train_opd_v5(
+    model_path: str = "/mnt/halo/gemma4_swe/checkpoints/stage1-v5-zero-norc-sft-merged",
+    num_train_epochs: float = 1.0,
+    learning_rate: float = 2.5e-5,
+) -> None:
+    """Stage 2 v5: Zero-no_rc 100% On-Policy Privileged Reverse-KL OPD (LoRA r=32) on 1x H200."""
+    _ensure_dirs()
+    _run_cmd(
+        [
+            "python3",
+            "scripts/training/distillation/self_distill.py",
+            "projects/gemma4_swe/configs/stage2_v5_zero_norc_opd_gemma4_26b_a4b.yaml",
+            f"--model_name_or_path={model_path}",
+            f"--num_train_epochs={num_train_epochs}",
+            f"--learning_rate={learning_rate}",
+        ]
+    )
+    volume.commit()
+
+
+@app.function(
+    image=cpu_image,
+    cpu=4.0,
+    memory=16384,
+    volumes={"/mnt/halo": volume},
+    timeout=30 * 60,
+)
+def build_v6_data(
+    out_dir: str = "/mnt/halo/gemma4_swe/data_v6",
+    v2_dir: str = "/mnt/halo/gemma4_swe/data_v2",
+    v4_dir: str = "/mnt/halo/gemma4_swe/data_v4",
+    seed: int = 606,
+) -> dict:
+    """v6 CPU builder: Effort-calibrated zero-no_rc 100% on-policy SFT & OPD datasets."""
+    _ensure_dirs()
+    from projects.gemma4_swe.data_pipeline_v6 import build_v6_from_v4_and_v2
+
+    summary = build_v6_from_v4_and_v2(
+        out_dir=Path(out_dir),
+        v2_dir=Path(v2_dir),
+        v4_dir=Path(v4_dir),
+        template_path=Path(CHAT_TEMPLATE_CONTAINER),
+        seed=seed,
+    )
+    volume.commit()
+    return summary
+
+
+@app.function(
+    image=train_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=4 * 3600,
+)
+def train_sft_v6(
+    num_train_epochs: float = 2.0,
+    learning_rate: float = 5.0e-5,
+) -> None:
+    """Stage 1 v6: Effort-calibrated zero-no_rc 100% on-policy SFT (LoRA r=64) on 1x H200."""
+    _ensure_dirs()
+    _run_cmd(
+        [
+            "python3",
+            "scripts/training/sft.py",
+            "projects/gemma4_swe/configs/stage1_v6_effort_cal_sft_gemma4_26b_a4b.yaml",
+            f"--num_train_epochs={num_train_epochs}",
+            f"--learning_rate={learning_rate}",
+        ]
+    )
+    volume.commit()
+
+
+@app.function(
+    image=train_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=4 * 3600,
+)
+def train_opd_v6(
+    model_path: str = "/mnt/halo/gemma4_swe/checkpoints/stage1-v6-effort-cal-sft-merged",
+    num_train_epochs: float = 1.0,
+    learning_rate: float = 3.0e-5,
+) -> None:
+    """Stage 2 v6: Effort-calibrated zero-no_rc 100% on-policy Privileged Reverse-KL OPD (LoRA r=64) on 1x H200."""
+    _ensure_dirs()
+    _run_cmd(
+        [
+            "python3",
+            "scripts/training/distillation/self_distill.py",
+            "projects/gemma4_swe/configs/stage2_v6_effort_cal_opd_gemma4_26b_a4b.yaml",
+            f"--model_name_or_path={model_path}",
+            f"--num_train_epochs={num_train_epochs}",
+            f"--learning_rate={learning_rate}",
+        ]
+    )
+    volume.commit()
+
+
+@app.function(
+    image=vllm_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=3 * 3600,
+)
+def eval_comp_3seed(
+    tag: str,
+    model_path: str = BASE_MODEL,
+    seeds: str = "42,100,2026",
+    temperature: float = 0.2,
+    bcb_tasks: int = 80,
+    gsm8k_n: int = 40,
+) -> dict:
+    """Run the exact reproducible 3-seed competition eval command on 1x H200."""
+    _ensure_dirs()
+    out_json = f"/mnt/halo/gemma4_swe/results/comp_3seed_{tag}.json"
+    _run_cmd(
+        [
+            "python3",
+            "projects/gemma4_swe/run_competition_eval.py",
+            "--model",
+            model_path,
+            "--tag",
+            tag,
+            "--seeds",
+            seeds,
+            "--temperature",
+            str(temperature),
+            "--bcb-tasks",
+            str(bcb_tasks),
+            "--gsm8k-n",
+            str(gsm8k_n),
+            "--out",
+            out_json,
+        ]
+    )
+    volume.commit()
+    return json.loads(Path(out_json).read_text(encoding="utf-8"))
+
+
 # Live OpenCode-ready OpenAI-compatible vLLM server (scales to zero when idle!)
 SERVE_MODEL_PATH = os.environ.get("GEMMA4_SWE_SERVE_MODEL", BASE_MODEL)
 SERVE_ADAPTER_PATH = os.environ.get("GEMMA4_SWE_SERVE_ADAPTER", "")
@@ -892,10 +1200,16 @@ def serve_opencode():
     adapter_path = SERVE_ADAPTER_PATH
     if not adapter_path and model_path == BASE_MODEL:
         candidates = [
+            ("/mnt/halo/gemma4_swe/checkpoints/stage2-v2-opd-merged", ""),
+            ("/mnt/halo/gemma4_swe/checkpoints/stage2-v6-effort-cal-opd-merged", ""),
+            ("/mnt/halo/gemma4_swe/checkpoints/stage1-v6-effort-cal-sft-merged", ""),
+            ("/mnt/halo/gemma4_swe/checkpoints/stage2-v5-zero-norc-opd-merged", ""),
+            ("/mnt/halo/gemma4_swe/checkpoints/stage1-v5-zero-norc-sft-merged", ""),
+            ("/mnt/halo/gemma4_swe/checkpoints/stage2-v4-onpolicy-opd-merged", ""),
+            ("/mnt/halo/gemma4_swe/checkpoints/stage1-v4-onpolicy-sft-merged", ""),
             ("/mnt/halo/gemma4_swe/checkpoints/stage3-v3-dapo-merged", ""),
             ("/mnt/halo/gemma4_swe/checkpoints/stage2-v3-longctx-opd-merged", ""),
             ("/mnt/halo/gemma4_swe/checkpoints/stage1-v3-longctx-sft-merged", ""),
-            ("/mnt/halo/gemma4_swe/checkpoints/stage2-v2-opd-merged", ""),
             ("/mnt/halo/gemma4_swe/checkpoints/stage1-v2-sft-merged", ""),
             ("/mnt/halo/gemma4_swe/checkpoints/stage2-opd-merged", ""),
             ("/mnt/halo/gemma4_swe/checkpoints/stage1-sft-merged", ""),
@@ -927,7 +1241,7 @@ def serve_opencode():
         "--reasoning-parser",
         "gemma4",
         "--chat-template",
-        CHAT_TEMPLATE_CONTAINER,
+        "/workspace/projects/gemma4_swe/gemma4-opencode-serve.jinja",
     ]
     if adapter_path:
         cmd.extend(

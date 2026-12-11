@@ -1,0 +1,193 @@
+{
+  "tag": "stage2_v2_opd",
+  "model": "/mnt/halo/gemma4_swe/checkpoints/stage2-v2-opd-merged",
+  "adapter": "",
+  "seeds": [
+    42,
+    100,
+    2026
+  ],
+  "repeats": 3,
+  "temperature": 0.2,
+  "max_model_len": 32768,
+  "chat_template": "/workspace/jinja-templates/gemma4/gemma4-reasoning-effort.jinja",
+  "elapsed_total_s": 1137.1,
+  "summary": {
+    "swe_macro_pct": {
+      "mean": 47.13,
+      "std": 1.03,
+      "values": [
+        47.5,
+        45.97,
+        47.92
+      ]
+    },
+    "hard_ood_pct": {
+      "mean": 61.11,
+      "std": 4.82,
+      "values": [
+        66.67,
+        58.33,
+        58.33
+      ]
+    },
+    "live_repos_pct": {
+      "mean": 36.11,
+      "std": 4.82,
+      "values": [
+        33.33,
+        33.33,
+        41.67
+      ]
+    },
+    "bigcodebench_pct": {
+      "mean": 44.17,
+      "std": 1.91,
+      "values": [
+        42.5,
+        46.25,
+        43.75
+      ]
+    },
+    "opencode_action_pct": {
+      "mean": 100.0,
+      "std": 0.0,
+      "values": [
+        100.0,
+        100.0,
+        100.0
+      ]
+    },
+    "opencode_fake_narration_pct": {
+      "mean": 0.0,
+      "std": 0.0,
+      "values": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "longctx_repos_pct": {
+      "mean": 72.22,
+      "std": 19.24,
+      "values": [
+        83.33,
+        83.33,
+        50.0
+      ]
+    },
+    "gsm8k_pct": {
+      "mean": 85.0,
+      "std": 4.33,
+      "values": [
+        87.5,
+        80.0,
+        87.5
+      ]
+    },
+    "ifeval_pct": {
+      "mean": 71.67,
+      "std": 2.89,
+      "values": [
+        70.0,
+        70.0,
+        75.0
+      ]
+    },
+    "opencode_real_macro_pct": {
+      "mean": 83.52,
+      "std": 5.61,
+      "values": [
+        87.36,
+        86.11,
+        77.08
+      ]
+    },
+    "all_7suite_macro_pct": {
+      "mean": 65.32,
+      "std": 2.54,
+      "values": [
+        67.43,
+        66.04,
+        62.5
+      ]
+    }
+  },
+  "seed_runs": [
+    {
+      "seed": 42,
+      "swe_macro_pct": 47.5,
+      "hard_ood_pct": 66.67,
+      "hard_ood_passed": 8,
+      "hard_ood_total": 12,
+      "live_repos_pct": 33.33,
+      "live_repos_solved": 4,
+      "live_repos_total": 12,
+      "bigcodebench_pct": 42.5,
+      "bigcodebench_passed": 34,
+      "bigcodebench_total": 80,
+      "opencode_action_pct": 100.0,
+      "opencode_action_passed": 20,
+      "opencode_fake_narration_pct": 0.0,
+      "longctx_repos_pct": 83.33,
+      "longctx_repos_solved": 5,
+      "gsm8k_pct": 87.5,
+      "gsm8k_passed": 35,
+      "ifeval_pct": 70.0,
+      "ifeval_passed": 14,
+      "opencode_real_macro_pct": 87.36,
+      "all_7suite_macro_pct": 67.43,
+      "elapsed_s": 360.1
+    },
+    {
+      "seed": 100,
+      "swe_macro_pct": 45.97,
+      "hard_ood_pct": 58.33,
+      "hard_ood_passed": 7,
+      "hard_ood_total": 12,
+      "live_repos_pct": 33.33,
+      "live_repos_solved": 4,
+      "live_repos_total": 12,
+      "bigcodebench_pct": 46.25,
+      "bigcodebench_passed": 37,
+      "bigcodebench_total": 80,
+      "opencode_action_pct": 100.0,
+      "opencode_action_passed": 20,
+      "opencode_fake_narration_pct": 0.0,
+      "longctx_repos_pct": 83.33,
+      "longctx_repos_solved": 5,
+      "gsm8k_pct": 80.0,
+      "gsm8k_passed": 32,
+      "ifeval_pct": 70.0,
+      "ifeval_passed": 14,
+      "opencode_real_macro_pct": 86.11,
+      "all_7suite_macro_pct": 66.04,
+      "elapsed_s": 280.3
+    },
+    {
+      "seed": 2026,
+      "swe_macro_pct": 47.92,
+      "hard_ood_pct": 58.33,
+      "hard_ood_passed": 7,
+      "hard_ood_total": 12,
+      "live_repos_pct": 41.67,
+      "live_repos_solved": 5,
+      "live_repos_total": 12,
+      "bigcodebench_pct": 43.75,
+      "bigcodebench_passed": 35,
+      "bigcodebench_total": 80,
+      "opencode_action_pct": 100.0,
+      "opencode_action_passed": 20,
+      "opencode_fake_narration_pct": 0.0,
+      "longctx_repos_pct": 50.0,
+      "longctx_repos_solved": 3,
+      "gsm8k_pct": 87.5,
+      "gsm8k_passed": 35,
+      "ifeval_pct": 75.0,
+      "ifeval_passed": 15,
+      "opencode_real_macro_pct": 77.08,
+      "all_7suite_macro_pct": 62.5,
+      "elapsed_s": 257.5
+    }
+  ]
+}

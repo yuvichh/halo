@@ -423,6 +423,8 @@ def run_suite_a_opencode_action(
     base_url: str,
     model: str,
     workers: int = 8,
+    *,
+    seed: int | None = None,
 ) -> dict[str, Any]:
     """Run 20 real-world ~18K-token OpenCode Turn-1 probes at reasoning_effort=None, temperature=0.7."""
     sys_prompt = build_eval_opencode_system_prompt(target_chars=44000)
@@ -443,6 +445,7 @@ def run_suite_a_opencode_action(
                 temperature=0.7,
                 max_tokens=2048,
                 reasoning_effort=None,
+                seed=seed,
                 timeout=180.0,
             )
             choice = resp["choices"][0]
@@ -1162,6 +1165,9 @@ def run_suite_b_longctx_repos(
     model: str,
     max_turns: int = 12,
     workers: int = 3,
+    *,
+    temperature: float = 0.0,
+    seed: int | None = None,
 ) -> dict[str, Any]:
     """Run 6 brand-new unseen multi-file repos under ~20K-token OpenCode prompt (reasoning_effort=None)."""
 
@@ -1195,9 +1201,10 @@ def run_suite_b_longctx_repos(
                         model,
                         msgs,
                         tools=EVAL_OPENCODE_TOOLS,
-                        temperature=0.0,
+                        temperature=temperature,
                         max_tokens=2048,
                         reasoning_effort=None,
+                        seed=seed,
                         timeout=180.0,
                     )
                 except Exception as e:
@@ -1376,6 +1383,9 @@ def run_suite_c_general(
     model: str,
     gsm8k_n: int = 40,
     workers: int = 12,
+    *,
+    temperature: float = 0.0,
+    seed: int | None = None,
 ) -> dict[str, Any]:
     """Run 40 unseen GSM8K test problems + 20 verifiable instruction-following checks (reasoning_effort=None)."""
     from datasets import load_dataset
@@ -1394,7 +1404,16 @@ def run_suite_c_general(
             {"role": "user", "content": row["question"]},
         ]
         try:
-            resp = chat_completion(base_url, model, msgs, temperature=0.0, max_tokens=1024, reasoning_effort=None, timeout=120.0)
+            resp = chat_completion(
+                base_url,
+                model,
+                msgs,
+                temperature=temperature,
+                max_tokens=1024,
+                reasoning_effort=None,
+                seed=seed,
+                timeout=120.0,
+            )
             out = (resp["choices"][0]["message"].get("content") or "").strip()
             pred = _extract_gsm8k_num(out)
             ok = pred is not None and gold is not None and float(pred) == float(gold)
@@ -1412,7 +1431,16 @@ def run_suite_c_general(
         cid, prompt, fn = item
         msgs = [{"role": "user", "content": prompt}]
         try:
-            resp = chat_completion(base_url, model, msgs, temperature=0.0, max_tokens=512, reasoning_effort=None, timeout=120.0)
+            resp = chat_completion(
+                base_url,
+                model,
+                msgs,
+                temperature=temperature,
+                max_tokens=512,
+                reasoning_effort=None,
+                seed=seed,
+                timeout=120.0,
+            )
             out = (resp["choices"][0]["message"].get("content") or "").strip()
             ok = bool(fn(out))
             return {"id": cid, "passed": ok, "output": out[:180]}
@@ -1446,17 +1474,25 @@ def run_opencode_real_eval(
     tag: str,
     out_json: Path,
     gsm8k_n: int = 40,
+    *,
+    temperature: float = 0.0,
+    seed: int | None = None,
 ) -> dict[str, Any]:
     t0 = time.time()
-    print(f"\n[eval_opencode_real] === Evaluating {tag} ({model}) ===", flush=True)
-    suite_a = run_suite_a_opencode_action(base_url, model)
-    suite_b = run_suite_b_longctx_repos(base_url, model)
-    suite_c = run_suite_c_general(base_url, model, gsm8k_n=gsm8k_n)
+    print(
+        f"\n[eval_opencode_real] === Evaluating {tag} ({model}) temp={temperature} seed={seed} ===",
+        flush=True,
+    )
+    suite_a = run_suite_a_opencode_action(base_url, model, seed=seed)
+    suite_b = run_suite_b_longctx_repos(base_url, model, temperature=temperature, seed=seed)
+    suite_c = run_suite_c_general(base_url, model, gsm8k_n=gsm8k_n, temperature=temperature, seed=seed)
 
     macro = round((suite_a["score"] + suite_b["score"] + suite_c["general_avg"]) / 3.0, 4)
     report = {
         "tag": tag,
         "model": model,
+        "temperature": temperature,
+        "seed": seed,
         "opencode_longctx_action": suite_a,
         "longctx_live_repos": suite_b,
         "general_no_regression": suite_c,
@@ -1484,8 +1520,18 @@ def main() -> None:
     ap.add_argument("--tag", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--gsm8k-n", type=int, default=40)
+    ap.add_argument("--temperature", type=float, default=0.0)
+    ap.add_argument("--seed", type=int, default=None)
     args = ap.parse_args()
-    run_opencode_real_eval(args.base_url, args.model, args.tag, Path(args.out), gsm8k_n=args.gsm8k_n)
+    run_opencode_real_eval(
+        args.base_url,
+        args.model,
+        args.tag,
+        Path(args.out),
+        gsm8k_n=args.gsm8k_n,
+        temperature=args.temperature,
+        seed=args.seed,
+    )
 
 
 if __name__ == "__main__":
