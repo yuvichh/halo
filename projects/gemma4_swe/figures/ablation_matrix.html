@@ -120,7 +120,7 @@ const COLS = [
   { key: "ood",    label: "Hard OOD",     cnt: "n = 12", group: "swe" },
   { key: "repos",  label: "Live repos",   cnt: "n = 12", group: "swe" },
   { key: "bcb",    label: "BigCodeBench", cnt: "n = 80", group: "swe" },
-  { key: "act",    label: "OC action",    cnt: "n = 20", group: "real" },
+  { key: "act",    label: "18K action",   cnt: "n = 20", group: "real" },
   { key: "lc6",    label: "LongCtx",      cnt: "n = 6",  group: "real" },
   { key: "gsm8k",  label: "GSM8K",        cnt: "n = 40", group: "real" },
   { key: "ifeval", label: "IFEval",       cnt: "n = 20", group: "real" },
@@ -181,7 +181,7 @@ g.appendChild(document.createElement("div"));
 const hReal = document.createElement("div");
 hReal.className = "grp";
 hReal.style.gridColumn = "span 4";
-hReal.textContent = "Real-world OpenCode and general";
+hReal.textContent = "Long-context tool use and general";
 g.appendChild(hReal);
 
 g.appendChild(document.createElement("div"));
@@ -263,8 +263,8 @@ for (const r of ROWS) {
 }
 
 document.getElementById("notes").innerHTML =
-  `<span class="s">All scores measured on 1× H200 with vLLM and the Gemma-4 tool and reasoning parsers (greedy decoding, temperature 0.0 except OpenCode action at 0.7).</span> ` +
-  `<span class="s">Empty dark cells mark stages not run on the four-suite OpenCode-Real harness after early coding collapse or superseded training.</span> ` +
+  `<span class="s">All scores measured on 1× H200 with vLLM and the Gemma-4 tool and reasoning parsers (greedy decoding, temperature 0.0 except 18K tool action at 0.7).</span> ` +
+  `<span class="s">Empty dark cells mark stages not run on the four-suite long-context tool and general harness after early coding collapse or superseded training.</span> ` +
   `<span class="s">Halo v2 OPD leads on Hard OOD (75.0%), Live repos (41.7%), BigCodeBench (47.5%) and IFEval (70.0%), while v6 OPD leads on GSM8K (87.5%).</span>`;
 </script>
 </body>

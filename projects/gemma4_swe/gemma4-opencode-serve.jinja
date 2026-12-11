@@ -366,7 +366,5 @@
         {%- if not thinking -%}
             {{- '<|channel>thought\n<channel|>' -}}
         {%- endif -%}
-    {%- elif ns.prev_message_type == 'tool_response' and thinking -%}
-        {{- '<|channel>thought\n' -}}
     {%- endif -%}
 {%- endif -%}

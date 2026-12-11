@@ -23,11 +23,11 @@ Overall 7-suite execution-verified macro pass rate rose from 51.87% to 65.32%, a
 | 7-suite overall macro (190 tasks, 3-seed mean) | 51.87% | 65.32% |
 | 3-suite SWE/coding macro (104 tasks, 3-seed mean) | 36.48% | 47.13% |
 | Hard OOD engineering probes (12 tasks, 3-seed mean) | 30.55% | 61.11% |
-| Live OpenCode-tool repos (12 repos, 3-seed mean) | 38.89% | 36.11% |
+| Live multi-file coding repos (12 repos, 3-seed mean) | 38.89% | 36.11% |
 | BigCodeBench v0.1.4 Instruct (80 tasks, 3-seed mean) | 40.00% | 44.17% |
-| 4-suite OpenCode-Real and general macro (86 tasks, 3-seed mean) | 67.27% | 83.52% |
-| OpenCode 18K Turn-1 native tool action (20 probes, 3-seed mean) | 100.00% | 100.00% |
-| LongCtx 20K OpenCode live repos (6 repos, 3-seed mean) | 55.55% | 72.22% |
+| 4-suite long-context tool and general macro (86 tasks, 3-seed mean) | 67.27% | 83.52% |
+| Long-context 18K Turn-1 native tool action (20 probes, 3-seed mean) | 100.00% | 100.00% |
+| Long-context 20K live coding repos (6 repos, 3-seed mean) | 55.55% | 72.22% |
 | GSM8K unseen test math (40 problems, 3-seed mean) | 42.50% | 85.00% |
 | IFEval deterministic instruction following (20 checks, 3-seed mean) | 50.00% | 71.67% |
 | 3-seed evaluation wall-clock time (minutes) | 53.77 | 18.95 |
@@ -53,7 +53,7 @@ Needs 1x NVIDIA H200 GPU on the public Halo image. Runs in about 19 minutes for 
 
 ## Limits
 
-- Live OpenCode-tool repos averaged 36.11% vs 38.89% for base at temperature 0.2 across 3 seeds, even though greedy decoding was higher at 41.67% vs 33.33%.
+- Live multi-file coding repos averaged 36.11% vs 38.89% for base at temperature 0.2 across 3 seeds, even though greedy decoding was higher at 41.67% vs 33.33%.
 - Stage 3 offline DAPO lowered greedy 3-suite coding from 54.72% to 38.8% and was discarded.
 - Single-H200 attention-only LoRA (`r=64`) only; full-parameter fine-tuning and multi-node expert parallelism were not tested.
 - BigCodeBench evaluates the first 80 v0.1.4 Instruct tasks whose Python libraries are installed in the container.

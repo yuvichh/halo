@@ -180,9 +180,9 @@ const ROWS = [
   { label: "7-suite overall macro (190)", base: 51.87, halo: 65.32, headline: true  },
   { label: "Hard OOD probes (12)",        base: 30.55, halo: 61.11, headline: false },
   { label: "BigCodeBench v0.1.4 (80)",    base: 40.00, halo: 44.17, headline: false },
-  { label: "Live OpenCode repos (12)",    base: 38.89, halo: 36.11, headline: false },
+  { label: "Live multi-file repos (12)",  base: 38.89, halo: 36.11, headline: false },
   { label: "LongCtx 20K repos (6)",       base: 55.55, halo: 72.22, headline: false },
-  { label: "OpenCode 18K action (20)",    base: 100.0, halo: 100.0, headline: false },
+  { label: "LongCtx 18K tool action (20)",base: 100.0, halo: 100.0, headline: false },
   { label: "GSM8K test math (40)",        base: 42.50, halo: 85.00, headline: false },
   { label: "IFEval checks (20)",          base: 50.00, halo: 71.67, headline: false },
 ];
@@ -215,9 +215,9 @@ for (const r of ROWS) {
 }
 
 document.getElementById("notes").innerHTML =
-  `<span class="s">Seeds 42, 100 and 2026 at temperature 0.2 (OpenCode action at 0.7) via vLLM with the Gemma-4 tool and reasoning parsers on 1× H200.</span> ` +
+  `<span class="s">Seeds 42, 100 and 2026 at temperature 0.2 (18K tool action at 0.7) via vLLM with the Gemma-4 tool and reasoning parsers on 1× H200.</span> ` +
   `<span class="s">7-suite std: ±2.54% (Halo v2 OPD) vs ±4.10% (Base 26B).</span> ` +
-  `<span class="s">Live OpenCode repos dipped 2.8 points at temperature 0.2 (greedy: 41.7% vs 33.3%).</span>`;
+  `<span class="s">Live multi-file repos dipped 2.8 points at temperature 0.2 (greedy: 41.7% vs 33.3%).</span>`;
 </script>
 </body>
 </html>

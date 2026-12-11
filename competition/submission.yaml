@@ -38,16 +38,16 @@ result:
   value: 65.32
   repeats: 3
   seed: 42
-  conditions: "1x H200, vLLM with --enable-auto-tool-choice --tool-call-parser gemma4 --reasoning-parser gemma4, jinja-templates/gemma4/gemma4-reasoning-effort.jinja, max_model_len=32768, seeds 42/100/2026, temperature=0.2 (Suite A OpenCode Action at 0.7), 190 tasks per seed (570 runs per model)."
+  conditions: "1x H200, vLLM with --enable-auto-tool-choice --tool-call-parser gemma4 --reasoning-parser gemma4, jinja-templates/gemma4/gemma4-reasoning-effort.jinja, max_model_len=32768, seeds 42/100/2026, temperature=0.2 (18K Turn-1 tool action at 0.7), 190 tasks per seed (570 runs per model)."
   points:
     - {label: "7-suite overall macro (190 tasks, 3-seed mean %)", baseline: 51.87, value: 65.32}
     - {label: "3-suite SWE/coding macro (104 tasks, 3-seed mean %)", baseline: 36.48, value: 47.13}
     - {label: "Hard OOD engineering probes (12 tasks, 3-seed mean %)", baseline: 30.55, value: 61.11}
-    - {label: "Live OpenCode-tool repos (12 repos, 3-seed mean %)", baseline: 38.89, value: 36.11}
+    - {label: "Live multi-file coding repos (12 repos, 3-seed mean %)", baseline: 38.89, value: 36.11}
     - {label: "BigCodeBench v0.1.4 Instruct (80 tasks, 3-seed mean %)", baseline: 40.00, value: 44.17}
-    - {label: "4-suite OpenCode-Real and general macro (86 tasks, 3-seed mean %)", baseline: 67.27, value: 83.52}
-    - {label: "OpenCode 18K Turn-1 native tool action (20 probes, 3-seed mean %)", baseline: 100.00, value: 100.00}
-    - {label: "LongCtx 20K OpenCode live repos (6 repos, 3-seed mean %)", baseline: 55.55, value: 72.22}
+    - {label: "4-suite long-context tool and general macro (86 tasks, 3-seed mean %)", baseline: 67.27, value: 83.52}
+    - {label: "Long-context 18K Turn-1 native tool action (20 probes, 3-seed mean %)", baseline: 100.00, value: 100.00}
+    - {label: "Long-context 20K live coding repos (6 repos, 3-seed mean %)", baseline: 55.55, value: 72.22}
     - {label: "GSM8K unseen test math (40 problems, 3-seed mean %)", baseline: 42.50, value: 85.00}
     - {label: "IFEval deterministic instruction following (20 checks, 3-seed mean %)", baseline: 50.00, value: 71.67}
     - {label: "3-seed evaluation wall-clock time (minutes, lower is better)", baseline: 53.77, value: 18.95}
@@ -83,8 +83,8 @@ finetune:
 # 6. Best-use tracks                                                               (anything in partner_tracks)
 # ------------------------------------------------------------------------------------------------------------
 partner:
-  used: "Modal: ran all dataset builds and on-policy harvesting, 14 Halo SFT/OPD/DAPO training and LoRA merge jobs on 1x H200 GPUs, 22 single-seed and 3-seed vLLM evaluations on 1x H200 GPUs, shared Modal Volume storage for datasets and merged checkpoints, and the live scale-to-zero 256K-context OpenCode vLLM endpoint (projects/gemma4_swe/modal_app.py)."
-  url: "https://yuvraj-cyborg--gemma4-26b-swe-halo-serve-opencode.us-east.modal.run/v1"
+  used: "Modal: ran all dataset builds and on-policy harvesting, 14 Halo SFT/OPD/DAPO training and LoRA merge jobs on 1x H200 GPUs, 22 single-seed and 3-seed vLLM evaluations on 1x H200 GPUs, shared Modal Volume storage for datasets and merged checkpoints, and the live scale-to-zero 256K-context OpenAI-compatible vLLM endpoint (projects/gemma4_swe/modal_app.py)."
+  url: "https://yuvraj-cyborg--gemma4-26b-swe-halo-serve-opencode.modal.run/v1"
   video: ""
 
 # ------------------------------------------------------------------------------------------------------------
@@ -113,13 +113,13 @@ agents:
   - {name: "Antigravity (T3 Code)", model: "gemini-4-neon"}
 notes: >-
   Full 14-checkpoint controlled ablation (Base, v1 R1-CoT SFT/OPD, v2 SFT/OPD/DAPO, v3-v6 24K
-  long-context OpenCode SFT/OPD) is recorded in projects/gemma4_swe/results/ and
+  long-context tool-use SFT/OPD) is recorded in projects/gemma4_swe/results/ and
   projects/gemma4_swe/WRITEUP.md. Standard deviations across seeds 42, 100 and 2026: 7-suite macro
   51.87% +/- 4.10% (base) vs 65.32% +/- 2.54% (v2 OPD); 3-suite SWE macro 36.48% +/- 1.26% vs
-  47.13% +/- 1.03%. Live 256K OpenCode endpoint serves stage2-v2-opd-merged with
-  projects/gemma4_swe/gemma4-opencode-serve.jinja.
+  47.13% +/- 1.03%. Live 256K vLLM endpoint serves stage2-v2-opd-merged with streaming-safe native
+  tool calling.
 limitations: >-
-  At temperature 0.2 across 3 seeds, Live OpenCode-tool repos (12 repos) averaged 36.11% (+/- 4.82%)
+  At temperature 0.2 across 3 seeds, Live multi-file coding repos (12 repos) averaged 36.11% (+/- 4.82%)
   vs 38.89% (+/- 4.82%) for Base 26B (-2.78 points), even though greedy decoding was higher
   (41.67% vs 33.33%). Stage 3 offline DAPO degraded 3-suite greedy coding from 54.72% to 38.8%.
   All runs used single-H200 attention-only LoRA (r=64); full-parameter fine-tuning and multi-node EP

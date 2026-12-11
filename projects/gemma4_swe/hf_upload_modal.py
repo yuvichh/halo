@@ -21,7 +21,7 @@ MODEL_REPO_ID = "YuvrajBiswal/gemma-4-26B-A4B-swe-halo"
 DATASET_REPO_ID = "YuvrajBiswal/gemma4-swe-halo-data-v2"
 SPACE_REPO_ID = "YuvrajBiswal/gemma4-26b-swe-halo-writeup"
 SPACE_URL = f"https://huggingface.co/spaces/{SPACE_REPO_ID}"
-MODAL_ENDPOINT = "https://yuvraj-cyborg--gemma4-26b-swe-halo-serve-opencode.us-east.modal.run/v1"
+MODAL_ENDPOINT = "https://yuvraj-cyborg--gemma4-26b-swe-halo-serve-opencode.modal.run/v1"
 
 _HERE = Path(__file__).resolve()
 REPO_ROOT = _HERE.parents[2] if len(_HERE.parents) > 2 else Path("/workspace")
@@ -71,7 +71,6 @@ tags:
   - moe
   - halo
   - software-engineering
-  - opencode
   - tool-calling
   - self-distillation
   - reverse-kl
@@ -81,11 +80,11 @@ datasets:
 
 # Gemma-4-26B-A4B-SWE (Halo v2 OPD)
 
-Post-trained `google/gemma-4-26B-A4B-it` (26B MoE, 4B active parameters, 256K context) using **White Circle Halo** on a single NVIDIA H200 GPU into a concise, execution-verified software engineering and OpenCode native tool-use model.
+Post-trained `google/gemma-4-26B-A4B-it` (26B MoE, 4B active parameters, 256K context) using **White Circle Halo** on a single NVIDIA H200 GPU into a concise, execution-verified software engineering and native tool-calling model.
 
 - **Writeup & Figures:** {SPACE_URL}
 - **Training Dataset:** [{DATASET_REPO_ID}](https://huggingface.co/datasets/{DATASET_REPO_ID})
-- **Live 256K OpenCode vLLM Endpoint (Modal, scale-to-zero):** `{MODAL_ENDPOINT}`
+- **Live 256K vLLM Endpoint (Modal, scale-to-zero):** `{MODAL_ENDPOINT}`
 
 ## Method
 
@@ -105,18 +104,18 @@ Merged into standalone BF16 weights (`stage2-v2-opd-merged`).
 | **7-suite overall macro (190)** | `51.87% ± 4.10%` | **`65.32% ± 2.54%`** | **`+13.45 pts`** |
 | **3-suite SWE/coding macro (104)** | `36.48% ± 1.26%` | **`47.13% ± 1.03%`** | **`+10.65 pts`** |
 | Hard OOD engineering probes (12) | `30.55% ± 4.81%` | **`61.11% ± 4.82%`** | **`+30.56 pts`** |
-| Live OpenCode-tool repos (12) | `38.89% ± 4.82%` | `36.11% ± 4.82%` | `-2.78 pts` *(greedy: `41.7%` vs `33.3%`)* |
+| Live multi-file coding repos (12) | `38.89% ± 4.82%` | `36.11% ± 4.82%` | `-2.78 pts` *(greedy: `41.7%` vs `33.3%`)* |
 | BigCodeBench v0.1.4 (80) | `40.00% ± 1.25%` | **`44.17% ± 1.91%`** | **`+4.17 pts`** |
-| **4-suite OpenCode-Real & general (86)** | `67.27% ± 8.65%` | **`83.52% ± 5.61%`** | **`+16.25 pts`** |
-| OpenCode 18K Turn-1 action (20) | `100.00% ± 0.00%` | **`100.00% ± 0.00%`** | `0.00 pts` |
-| LongCtx 20K OpenCode repos (6) | `55.55% ± 25.46%` | **`72.22% ± 19.24%`** | **`+16.67 pts`** |
+| **4-suite long-context tool & general (86)** | `67.27% ± 8.65%` | **`83.52% ± 5.61%`** | **`+16.25 pts`** |
+| Long-context 18K Turn-1 tool action (20) | `100.00% ± 0.00%` | **`100.00% ± 0.00%`** | `0.00 pts` |
+| Long-context 20K live coding repos (6) | `55.55% ± 25.46%` | **`72.22% ± 19.24%`** | **`+16.67 pts`** |
 | GSM8K test math (40) | `42.50% ± 4.33%` | **`85.00% ± 4.33%`** | **`+42.50 pts`** |
 | IFEval instruction checks (20) | `50.00% ± 0.00%` | **`71.67% ± 2.89%`** | **`+21.67 pts`** |
 | **Wall-clock time for 3 seeds** | `53.8 min` | **`19.0 min`** | **`2.84× faster`** |
 
 Under greedy decoding (`temperature = 0.0`), 3-suite SWE/coding rises from `28.75%` to `54.72%` (`+26.0 pts`) with `0/12` OOD truncations (vs `9/12` base) and `0/80` BigCodeBench empty-code truncations (vs `28/80` base).
 
-## Serving with vLLM (OpenCode / Native Tool Calling)
+## Serving with vLLM (Native Tool Calling & Reasoning)
 
 ```bash
 vllm serve {MODEL_REPO_ID} \\
@@ -126,10 +125,10 @@ vllm serve {MODEL_REPO_ID} \\
   --enable-auto-tool-choice \\
   --tool-call-parser gemma4 \\
   --reasoning-parser gemma4 \\
-  --chat-template gemma4-opencode-serve.jinja
+  --chat-template gemma4-serve.jinja
 ```
 
-`gemma4-opencode-serve.jinja` is included in this repository so OpenCode clients that omit `reasoning_effort` default cleanly to `medium` without leaking raw tool tokens during streaming.
+`gemma4-serve.jinja` is included in this repository so OpenAI-compatible clients that omit `reasoning_effort` default cleanly to `medium` and multi-turn streaming tool loops parse cleanly without leaking raw tool tokens.
 
 ## License
 
@@ -146,7 +145,6 @@ tags:
   - gemma4
   - halo
   - software-engineering
-  - opencode
   - tool-calling
   - self-distillation
 configs:
@@ -267,24 +265,69 @@ def upload_checkpoint() -> str:
         commit_message="Upload merged BF16 stage2-v2-opd weights (Gemma-4-26B-A4B SWE Halo)",
     )
 
-    # Upload README.md model card and OpenCode streaming chat template
+    # Upload README.md model card and streaming chat template
     api.upload_file(
         repo_id=MODEL_REPO_ID,
         repo_type="model",
         path_or_fileobj=MODEL_CARD.encode("utf-8"),
         path_in_repo="README.md",
-        commit_message="Add model card with verified 3-seed Halo evaluation results",
+        commit_message="Update model card with verified 3-seed Halo evaluation results",
     )
     api.upload_file(
         repo_id=MODEL_REPO_ID,
         repo_type="model",
         path_or_fileobj="/workspace/gemma4-opencode-serve.jinja",
-        path_in_repo="gemma4-opencode-serve.jinja",
-        commit_message="Add streaming-safe OpenCode chat template",
+        path_in_repo="gemma4-serve.jinja",
+        commit_message="Add streaming-safe multi-turn Gemma-4 chat template",
     )
     url = f"https://huggingface.co/{MODEL_REPO_ID}"
     print(f"[model] DONE -> {url}", flush=True)
     return url
+
+
+@app.function(
+    image=upload_image,
+    cpu=2.0,
+    memory=4096,
+    timeout=10 * 60,
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+)
+def update_cards() -> str:
+    from huggingface_hub import HfApi
+
+    token = os.environ["HF_TOKEN"]
+    api = HfApi(token=token)
+    api.upload_file(
+        repo_id=MODEL_REPO_ID,
+        repo_type="model",
+        path_or_fileobj=MODEL_CARD.encode("utf-8"),
+        path_in_repo="README.md",
+        commit_message="Clean model card wording and document streaming serve template",
+    )
+    api.upload_file(
+        repo_id=MODEL_REPO_ID,
+        repo_type="model",
+        path_or_fileobj="/workspace/gemma4-opencode-serve.jinja",
+        path_in_repo="gemma4-serve.jinja",
+        commit_message="Upload streaming-safe multi-turn gemma4-serve.jinja",
+    )
+    try:
+        api.delete_file(
+            repo_id=MODEL_REPO_ID,
+            repo_type="model",
+            path_in_repo="gemma4-opencode-serve.jinja",
+            commit_message="Rename serving template to gemma4-serve.jinja",
+        )
+    except Exception:
+        pass
+    api.upload_file(
+        repo_id=DATASET_REPO_ID,
+        repo_type="dataset",
+        path_or_fileobj=DATASET_CARD.encode("utf-8"),
+        path_in_repo="README.md",
+        commit_message="Clean dataset card tags and wording",
+    )
+    return "CARDS_UPDATED"
 
 
 @app.function(
@@ -319,11 +362,15 @@ def upload_space() -> str:
 @app.local_entrypoint()
 def main(target: str = "all"):
     handles = []
-    if target in ("all", "space"):
+    if target == "meta":
         handles.append(("SPACE_URL", upload_space.spawn()))
-    if target in ("all", "dataset"):
-        handles.append(("DATASET_URL", upload_dataset.spawn()))
-    if target in ("all", "model"):
-        handles.append(("MODEL_URL", upload_checkpoint.spawn()))
+        handles.append(("CARDS", update_cards.spawn()))
+    else:
+        if target in ("all", "space"):
+            handles.append(("SPACE_URL", upload_space.spawn()))
+        if target in ("all", "dataset"):
+            handles.append(("DATASET_URL", upload_dataset.spawn()))
+        if target in ("all", "model"):
+            handles.append(("MODEL_URL", upload_checkpoint.spawn()))
     for label, h in handles:
         print(f"{label}: {h.get()}", flush=True)
