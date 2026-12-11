@@ -22,7 +22,7 @@ base_commit: "70cd62be9e925056afac9b8fa005bb72573079f8"
 # 2. How we run it                                                                              (every track)
 # ------------------------------------------------------------------------------------------------------------
 run:
-  command: "python3 projects/gemma4_swe/run_competition_eval.py --model <HF_CHECKPOINT_ID> --seeds 42,100,2026 --temperature 0.2 --out results_eval.json"
+  command: "python3 projects/gemma4_swe/run_competition_eval.py --model YuvrajBiswal/gemma-4-26B-A4B-swe-halo --seeds 42,100,2026 --temperature 0.2 --out results_eval.json"
   config: "projects/gemma4_swe/configs/stage2_v2_opd_gemma4_26b_a4b.yaml"
   gpus: 1
   hardware: "H200"
@@ -68,14 +68,14 @@ optimization:
 # 5. Post-training tracks                                                                         (ft-* only)
 # ------------------------------------------------------------------------------------------------------------
 finetune:
-  checkpoint: ""
+  checkpoint: "https://huggingface.co/YuvrajBiswal/gemma-4-26B-A4B-swe-halo"
   recipe: "projects/gemma4_swe/configs/stage2_v2_opd_gemma4_26b_a4b.yaml"
   command: "python3 scripts/training/sft.py projects/gemma4_swe/configs/stage1_v2_sft_gemma4_26b_a4b.yaml && python3 scripts/training/distillation/self_distill.py projects/gemma4_swe/configs/stage2_v2_opd_gemma4_26b_a4b.yaml"
-  dataset: ""
+  dataset: "https://huggingface.co/datasets/YuvrajBiswal/gemma4-swe-halo-data-v2"
   dataset_code: "projects/gemma4_swe/data_pipeline_v2.py"
   generated_with:
     - "modal: google/gemma-4-26B-A4B-it"
-  eval_command: "python3 projects/gemma4_swe/run_competition_eval.py --model <MODEL_OR_CHECKPOINT> --seeds 42,100,2026 --temperature 0.2 --out eval_results.json"
+  eval_command: "python3 projects/gemma4_swe/run_competition_eval.py --model YuvrajBiswal/gemma-4-26B-A4B-swe-halo --seeds 42,100,2026 --temperature 0.2 --out eval_results.json"
   eval_data: "projects/gemma4_swe/eval_suite.py, projects/gemma4_swe/eval_repos.py, projects/gemma4_swe/eval_opencode_real.py, bigcode/bigcodebench (v0.1.4), openai/gsm8k (test)"
   post: ""
 
@@ -99,7 +99,7 @@ builds_on:
   - "PrimeIntellect/verifiable-coding-problems"
   - "bigcode/bigcodebench"
   - "openai/gsm8k"
-writeup: ""
+writeup: "https://huggingface.co/spaces/YuvrajBiswal/gemma4-26b-swe-halo-writeup"
 artifacts:
   - "projects/gemma4_swe/results/comp_3seed_base_26b.json"
   - "projects/gemma4_swe/results/comp_3seed_stage2_v2_opd.json"

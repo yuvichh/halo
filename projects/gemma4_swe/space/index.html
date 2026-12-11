@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gemma-4-26B-A4B SWE · White Circle Halo Writeup</title>
+<style>
+  :root {
+    --bg: #000000;
+    --surface: #0a0a0a;
+    --line: rgba(255, 255, 255, 0.14);
+    --line-soft: rgba(255, 255, 255, 0.08);
+    --text: #ffffff;
+    --body: #d4d4d4;
+    --secondary: #8c8c8c;
+    --success: #4ade80;
+    --danger: #f472b6;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--body);
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    font-size: 16px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 56px 28px 88px;
+  }
+  .kicker {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+    letter-spacing: 0.03em;
+    color: var(--secondary);
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 28px;
+  }
+  h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 400;
+    font-size: clamp(32px, 4.5vw, 48px);
+    line-height: 1.12;
+    color: var(--text);
+    margin: 0 0 18px;
+    letter-spacing: -0.015em;
+  }
+  .meta-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 22px 0 34px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--text);
+    text-decoration: none;
+    font-size: 13.5px;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .pill:hover {
+    border-color: rgba(255, 255, 255, 0.45);
+    background: #141414;
+  }
+  .pill .dim { color: var(--secondary); }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+    margin: 28px 0 36px;
+  }
+  .stat {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 18px 20px;
+  }
+  .stat-val {
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+  }
+  .stat-val.pos { color: var(--success); }
+  .stat-lbl {
+    font-size: 13px;
+    color: var(--secondary);
+    margin-top: 6px;
+  }
+  h2 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 400;
+    font-size: 28px;
+    color: var(--text);
+    margin: 48px 0 14px;
+    padding-top: 22px;
+    border-top: 1px solid var(--line-soft);
+  }
+  h3 {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text);
+    margin: 28px 0 10px;
+  }
+  p { margin: 0 0 15px; }
+  ul { margin: 0 0 18px; padding-left: 22px; }
+  li { margin-bottom: 8px; }
+  strong { color: var(--text); font-weight: 600; }
+  a { color: #ffffff; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255,255,255,0.35); }
+  a:hover { text-decoration-color: #ffffff; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.88em;
+    background: #121212;
+    border: 1px solid var(--line-soft);
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: #f0f0f0;
+  }
+  pre {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    margin: 14px 0 22px;
+  }
+  pre code {
+    background: none;
+    border: none;
+    padding: 0;
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+  figure {
+    margin: 26px 0 32px;
+    padding: 0;
+  }
+  figure img {
+    width: 100%;
+    height: auto;
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #000;
+  }
+  figcaption {
+    font-size: 13px;
+    color: var(--secondary);
+    margin-top: 8px;
+  }
+  .table-wrap {
+    overflow-x: auto;
+    margin: 18px 0 26px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  th, td {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--line-soft);
+    text-align: right;
+    white-space: nowrap;
+  }
+  th:first-child, td:first-child { text-align: left; }
+  th {
+    background: var(--surface);
+    color: var(--secondary);
+    font-weight: 500;
+    font-size: 12.5px;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr.highlight td {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text);
+    font-weight: 500;
+  }
+  .pos { color: var(--success); }
+  .neg { color: var(--danger); }
+  footer {
+    margin-top: 56px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+    color: var(--secondary);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kicker">
+    <span>White Circle Halo Competition · Track <code>ft-gemma</code> · Partner <code>modal</code></span>
+    <span>Team lead: <strong>@yuvichh</strong> · Base: <code>google/gemma-4-26B-A4B-it</code></span>
+  </div>
+
+  <h1>Thought-calibrated SFT and Reverse-KL self-distillation for Gemma-4-26B-A4B software engineering</h1>
+
+  <div class="meta-links">
+    <a class="pill" href="https://huggingface.co/YuvrajBiswal/gemma-4-26B-A4B-swe-halo" target="_blank" rel="noopener">
+      <span class="dim">Model</span> YuvrajBiswal/gemma-4-26B-A4B-swe-halo
+    </a>
+    <a class="pill" href="https://huggingface.co/datasets/YuvrajBiswal/gemma4-swe-halo-data-v2" target="_blank" rel="noopener">
+      <span class="dim">Dataset</span> YuvrajBiswal/gemma4-swe-halo-data-v2
+    </a>
+    <a class="pill" href="https://yuvraj-cyborg--gemma4-26b-swe-halo-serve-opencode.us-east.modal.run/v1/models" target="_blank" rel="noopener">
+      <span class="dim">Live Modal 256K OpenCode API</span> /v1/models
+    </a>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-val pos">+13.45 pts</div>
+      <div class="stat-lbl">7-suite 3-seed macro (51.87% &rarr; 65.32%)</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val pos">2.84&times; faster</div>
+      <div class="stat-lbl">3-seed wall-clock runtime (53.8m &rarr; 19.0m)</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val">0 / 92</div>
+      <div class="stat-lbl">Greedy coding truncations (vs 37 / 92 base)</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val pos">85.0% / 71.7%</div>
+      <div class="stat-lbl">3-seed GSM8K (+42.5) &amp; IFEval (+21.7)</div>
+    </div>
+  </div>
+
+  <figure>
+    <img src="three_seed_results.png" alt="Three-seed competition evaluation results comparing Halo v2 OPD against Base Gemma-4-26B-A4B-it">
+    <figcaption>Three-seed evaluation (seeds 42, 100, 2026 at temperature 0.2, 190 tasks per seed, 570 runs per model) on 1&times; NVIDIA H200.</figcaption>
+  </figure>
+
+  <h2>What I built and why</h2>
+  <p>Base <code>google/gemma-4-26B-A4B-it</code> writes long reasoning traces that exhaust token budgets before emitting code. Under greedy decoding at <code>reasoning_effort="medium"</code>, it truncates 9 of 12 hard out-of-distribution engineering probes at 8,192 tokens and emits empty code on 28 of 80 BigCodeBench v0.1.4 tasks at 6,144 tokens. Its three-suite software engineering macro pass rate is 28.75%, and its seven-suite average is 51.8%.</p>
+  <p>I post-trained <code>google/gemma-4-26B-A4B-it</code> with Halo into a concise software engineering and OpenCode tool-use model on a single NVIDIA H200 GPU. Stage 1 runs attention-only LoRA supervised fine-tuning (<code>r=64, alpha=128</code>) on 657 thought-calibrated examples. Stage 2 runs Halo's privileged Reverse-KL self-distillation (<code>scripts/training/distillation/self_distill.py</code>) on 260 strictly disjoint examples with gold patches injected only into the teacher context.</p>
+  <p>The Stage 2 checkpoint (<code>stage2-v2-opd</code>, published as <a href="https://huggingface.co/YuvrajBiswal/gemma-4-26B-A4B-swe-halo" target="_blank" rel="noopener"><code>YuvrajBiswal/gemma-4-26B-A4B-swe-halo</code></a>) eliminates truncation on both coding benchmarks: 0 of 12 OOD probes and 0 of 80 BigCodeBench tasks truncate. It raises the three-suite software engineering macro pass rate from 28.75% to 54.72% under greedy decoding on 1&times; H200, a gain of 26.0 percentage points. Across all seven execution-verified suites (190 tasks total), the greedy average climbs from 51.8% to 61.7%, and across three seeds at temperature 0.2 it rises from 51.87% &plusmn; 4.10% to 65.32% &plusmn; 2.54% (+13.45 points) while running 2.84&times; faster.</p>
+  <p>A second 24K-context, 100% on-policy checkpoint (<code>stage2-v6-opd</code>) trained with zero missing-reasoning turns reaches 87.5% on GSM8K under greedy decoding, though <code>stage2-v2-opd</code> outperforms it across three seeds (65.32% vs 52.94%, including 72.22% vs 16.67% on 20K long-context repos) and serves live at 256K context on Modal for interactive OpenCode sessions.</p>
+
+  <figure>
+    <img src="truncation_collapse.png" alt="Overthinking truncation collapse diagnosis and recovery across Base, v1 R1-CoT, v2 SFT, and v2 OPD">
+    <figcaption>Overthinking truncation under greedy decoding across Base 26B, v1 (DeepSeek-R1 CoT), v2 Stage 1 SFT, and v2 Stage 2 Reverse-KL OPD.</figcaption>
+  </figure>
+
+  <h2>Method</h2>
+  <p>Every training run kept the 128 MoE experts and router frozen. LoRA (<code>r=64, alpha=128, dropout=0.0</code>) targeted <code>q_proj</code>, <code>k_proj</code>, <code>v_proj</code> and <code>o_proj</code> with <code>moe_balancing: none</code>, <code>attn_implementation: sdpa</code>, <code>bf16: true</code> and <code>train_on_completions_only: true</code>. All runs used <code>jinja-templates/gemma4/gemma4-reasoning-effort.jinja</code>. Keeping the experts untouched prevented routing collapse and avoided forgetting on math and instruction following.</p>
+
+  <h3>Thought-budget calibration</h3>
+  <p>In v1, mixing 562 <code>open-r1/codeforces-cots</code> DeepSeek-R1 trajectories with a median thought length of 12,961 characters caused Gemma-4 to overthink on every prompt. All 12 OOD probes truncated with empty answers and 77 of 80 BigCodeBench tasks emitted no code. The three-suite macro fell from 28.75% to 4.0%.</p>
+  <p>In v2 (<code>projects/gemma4_swe/data_pipeline_v2.py</code>, published as <a href="https://huggingface.co/datasets/YuvrajBiswal/gemma4-swe-halo-data-v2" target="_blank" rel="noopener"><code>YuvrajBiswal/gemma4-swe-halo-data-v2</code></a>), I removed all DeepSeek-R1 traces and built a 657-row SFT split plus a strictly disjoint 260-row OPD split aligned to <code>reasoning_effort="medium"</code>:</p>
+  <ul>
+    <li>295 SFT and 75 OPD concise multi-harness tool trajectories from <code>nvidia/Open-SWE-Traces</code> v2.0, filtered to <code>resolved == 1</code> Python repos, capped at 1,800 characters per thought turn and normalized to native Gemma-4 tool calls.</li>
+    <li>372 SFT and 205 OPD on-policy execution-verified coding completions harvested from <code>google/gemma-4-26B-A4B-it</code> at <code>reasoning_effort="low"</code> over <code>KodCode/KodCode-V1</code> and <code>PrimeIntellect/verifiable-coding-problems</code>, filtered by sandbox unit tests at an 82.7% SFT and 82.0% OPD pass rate, then distilled into <code>reasoning_effort="medium"</code>.</li>
+    <li>24 concise epistemic honesty and mathematical impossibility refusal examples disjoint from the two evaluation impossibility probes.</li>
+  </ul>
+  <p>Median thought length across the v2 SFT set is 197 characters, with a maximum of 2,081 characters.</p>
+
+  <h3>Two-stage Halo training</h3>
+  <p>Stage 1 (<code>projects/gemma4_swe/configs/stage1_v2_sft_gemma4_26b_a4b.yaml</code>) runs <code>scripts/training/sft.py</code> for 2 epochs at <code>lr=5e-5</code> with a cosine schedule, effective batch size 16 and <code>max_length=10240</code> on 1&times; H200. I then merge the LoRA adapter into bf16 weights.</p>
+  <p>Stage 2 (<code>projects/gemma4_swe/configs/stage2_v2_opd_gemma4_26b_a4b.yaml</code>) runs <code>scripts/training/distillation/self_distill.py</code> for 1 epoch at <code>lr=3e-5</code> on the merged Stage 1 weights. It uses <code>sdpg_loss: reverse_kl</code>, <code>sdpg_beta_base: 1.0</code>, <code>opd_exclude_eos: true</code>, <code>use_chunked_distillation_loss: true</code>, <code>confidence_weight_opd: true</code> and <code>confidence_power: 1.5</code>. The teacher receives the reference patch or verified solution in a privileged hint appended to the final user turn while the student sees only the unhinted prompt.</p>
+  <p>Adding a third offline DAPO stage (<code>stage3-v2-dapo</code>) on top of Stage 2 dropped the three-suite macro from 54.72% to 38.8%, so I stopped at Stage 2 OPD.</p>
+
+  <h3>Long-context OpenCode ablations and serving fix</h3>
+  <p>Real OpenCode client payloads send about 18,200 prompt tokens on Turn 1 and omit <code>reasoning_effort</code>. Across v3, v4, v5 and v6 at 24,576-token context on 1&times; H200, I isolated four behaviors:</p>
+  <ul>
+    <li>Uncalibrated long-context turns with missing reasoning channels (<code>no_rc</code>) reintroduced OOD and BigCodeBench truncation in v3 and v4.</li>
+    <li>Lowering LoRA rank to <code>r=32</code> at <code>lr=3.5e-5</code> with 225 <code>medium</code> rows in v5 collapsed BigCodeBench to 9 of 80 with 65 empty-code truncations. Halo Stage 2 Reverse-KL OPD alone still lifted v5 live multi-file repos from 1 of 12 to 4 of 12 and long-context repos from 1 of 6 to 4 of 6.</li>
+    <li>Restoring <code>r=64</code>, <code>lr=5e-5</code> and all 418 <code>medium</code> rows with zero <code>no_rc</code> turns across 1,580 assistant turns in v6 eliminated OOD truncation at 0 of 12, raised BigCodeBench to 35 of 80 after SFT and 33 of 80 after OPD, and reached 35 of 40 on GSM8K.</li>
+    <li>Setting <code>effective_effort = reasoning_effort or "medium"</code> in <code>projects/gemma4_swe/gemma4-opencode-serve.jinja</code> keeps vLLM's streaming Gemma-4 tool parser aligned when OpenCode omits <code>reasoning_effort</code>.</li>
+  </ul>
+
+  <h2>Results</h2>
+
+  <h3>Three-seed competition evaluation</h3>
+  <p>Running <code>projects/gemma4_swe/run_competition_eval.py</code> across seeds 42, 100 and 2026 at temperature 0.2 on 1&times; H200 (190 tasks per seed, 570 runs per model) shows a 13.45-point overall gain and a 2.84&times; wall-clock speedup for <code>stage2-v2-opd</code> over <code>google/gemma-4-26B-A4B-it</code>. Every <code>v2 OPD</code> seed (67.43%, 66.04%, 62.50%) exceeds every base seed (51.25%, 56.25%, 48.12%).</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Suite (tasks per seed)</th>
+          <th>Base 26B (mean &plusmn; std)</th>
+          <th>Halo v2 OPD (mean &plusmn; std)</th>
+          <th>Halo v6 OPD (mean &plusmn; std)</th>
+          <th>v2 OPD vs Base</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="highlight"><td>7-suite overall macro (190)</td><td>51.87% &plusmn; 4.10%</td><td>65.32% &plusmn; 2.54%</td><td>52.94% &plusmn; 4.42%</td><td class="pos">+13.45 pts</td></tr>
+        <tr class="highlight"><td>3-suite SWE/coding macro (104)</td><td>36.48% &plusmn; 1.26%</td><td>47.13% &plusmn; 1.03%</td><td>44.21% &plusmn; 7.40%</td><td class="pos">+10.65 pts</td></tr>
+        <tr><td>Hard OOD engineering probes (12)</td><td>30.55% &plusmn; 4.81%</td><td>61.11% &plusmn; 4.82%</td><td>61.11% &plusmn; 9.62%</td><td class="pos">+30.56 pts</td></tr>
+        <tr><td>Live OpenCode-tool repos (12)</td><td>38.89% &plusmn; 4.82%</td><td>36.11% &plusmn; 4.82%</td><td>27.78% &plusmn; 12.73%</td><td class="neg">-2.78 pts</td></tr>
+        <tr><td>BigCodeBench v0.1.4 (80)</td><td>40.00% &plusmn; 1.25%</td><td>44.17% &plusmn; 1.91%</td><td>43.75% &plusmn; 1.25%</td><td class="pos">+4.17 pts</td></tr>
+        <tr class="highlight"><td>4-suite OpenCode-Real macro (86)</td><td>67.27% &plusmn; 8.65%</td><td>83.52% &plusmn; 5.61%</td><td>61.67% &plusmn; 1.74%</td><td class="pos">+16.25 pts</td></tr>
+        <tr><td>OpenCode 18K Turn-1 action (20)</td><td>100.00% &plusmn; 0.00%</td><td>100.00% &plusmn; 0.00%</td><td>100.00% &plusmn; 0.00%</td><td>0.00 pts</td></tr>
+        <tr><td>LongCtx 20K OpenCode repos (6)</td><td>55.55% &plusmn; 25.46%</td><td>72.22% &plusmn; 19.24%</td><td>16.67% &plusmn; 0.00%</td><td class="pos">+16.67 pts</td></tr>
+        <tr><td>GSM8K test math (40)</td><td>42.50% &plusmn; 4.33%</td><td>85.00% &plusmn; 4.33%</td><td>75.00% &plusmn; 8.66%</td><td class="pos">+42.50 pts</td></tr>
+        <tr><td>IFEval instruction checks (20)</td><td>50.00% &plusmn; 0.00%</td><td>71.67% &plusmn; 2.89%</td><td>61.67% &plusmn; 2.89%</td><td class="pos">+21.67 pts</td></tr>
+        <tr class="highlight"><td>Wall-clock time for 3 seeds</td><td>53.8 min</td><td>19.0 min</td><td>21.3 min</td><td class="pos">2.84&times; faster</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Controlled 14-checkpoint ablation on 1&times; H200 (greedy)</h3>
+  <p>All 14 checkpoints were scored on 1&times; H200 using vLLM with <code>--enable-auto-tool-choice --tool-call-parser gemma4 --reasoning-parser gemma4</code> and <code>jinja-templates/gemma4/gemma4-reasoning-effort.jinja</code>. Every task is execution-verified in isolated Python or pytest harnesses, except IFEval, which uses deterministic programmatic checkers.</p>
+
+  <figure>
+    <img src="ablation_matrix.png" alt="14-checkpoint controlled ablation matrix across coding and general suites">
+    <figcaption>Greedy decoding comparison across all 14 checkpoints spanning Base 26B, v1 R1-CoT, v2 SFT/OPD/DAPO, and v3&ndash;v6 long-context runs.</figcaption>
+  </figure>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Checkpoint</th>
+          <th>Hard OOD (12)</th>
+          <th>OOD trunc</th>
+          <th>Live repos (12)</th>
+          <th>BigCodeBench (80)</th>
+          <th>BCB no code</th>
+          <th>3-suite avg</th>
+          <th>OC action (20)</th>
+          <th>LongCtx (6)</th>
+          <th>GSM8K (40)</th>
+          <th>IFEval (20)</th>
+          <th>7-suite all</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Base 26B</td><td>2/12 (16.7%)</td><td>9</td><td>4/12 (33.3%)</td><td>29/80 (36.3%)</td><td>28</td><td>28.8%</td><td>20/20</td><td>5/6</td><td>15/40 (37.5%)</td><td>9/20 (45.0%)</td><td>51.8%</td></tr>
+        <tr><td>v1 SFT (R1 CoT)</td><td>0/12 (0.0%)</td><td>12</td><td>1/12 (8.3%)</td><td>3/80 (3.8%)</td><td>77</td><td>4.0%</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td></tr>
+        <tr><td>v1 OPD (R1 CoT)</td><td>0/12 (0.0%)</td><td>12</td><td>2/12 (16.7%)</td><td>2/80 (2.5%)</td><td>78</td><td>6.4%</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td></tr>
+        <tr><td>v2 Stage 1 SFT</td><td>7/12 (58.3%)</td><td>2</td><td>4/12 (33.3%)</td><td>36/80 (45.0%)</td><td>0</td><td>45.6%</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td></tr>
+        <tr class="highlight"><td>v2 Stage 2 OPD</td><td>9/12 (75.0%)</td><td>0</td><td>5/12 (41.7%)</td><td>38/80 (47.5%)</td><td>0</td><td>54.7%</td><td>20/20</td><td>2/6</td><td>30/40 (75.0%)</td><td>14/20 (70.0%)</td><td>61.7%</td></tr>
+        <tr><td>v2 Stage 3 DAPO</td><td>6/12 (50.0%)</td><td>0</td><td>3/12 (25.0%)</td><td>33/80 (41.3%)</td><td>3</td><td>38.8%</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td></tr>
+        <tr><td>v3 Stage 1 SFT</td><td>4/12 (33.3%)</td><td>5</td><td>2/12 (16.7%)</td><td>28/80 (35.0%)</td><td>25</td><td>28.3%</td><td>20/20</td><td>3/6</td><td>18/40 (45.0%)</td><td>13/20 (65.0%)</td><td>48.3%</td></tr>
+        <tr><td>v3 Stage 2 OPD</td><td>4/12 (33.3%)</td><td>5</td><td>4/12 (33.3%)</td><td>31/80 (38.8%)</td><td>25</td><td>35.1%</td><td>20/20</td><td>2/6</td><td>24/40 (60.0%)</td><td>11/20 (55.0%)</td><td>49.4%</td></tr>
+        <tr><td>v4 Stage 1 SFT</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>20/20</td><td>2/6</td><td>23/40 (57.5%)</td><td>11/20 (55.0%)</td><td>n/a</td></tr>
+        <tr><td>v4 Stage 2 OPD</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>20/20</td><td>2/6</td><td>29/40 (72.5%)</td><td>12/20 (60.0%)</td><td>n/a</td></tr>
+        <tr><td>v5 Stage 1 SFT (r=32)</td><td>4/12 (33.3%)</td><td>7</td><td>1/12 (8.3%)</td><td>9/80 (11.3%)</td><td>65</td><td>17.6%</td><td>20/20</td><td>1/6</td><td>28/40 (70.0%)</td><td>12/20 (60.0%)</td><td>39.1%</td></tr>
+        <tr><td>v5 Stage 2 OPD (r=32)</td><td>5/12 (41.7%)</td><td>6</td><td>4/12 (33.3%)</td><td>9/80 (11.3%)</td><td>60</td><td>28.7%</td><td>20/20</td><td>4/6</td><td>30/40 (75.0%)</td><td>12/20 (60.0%)</td><td>53.4%</td></tr>
+        <tr><td>v6 Stage 1 SFT (r=64)</td><td>7/12 (58.3%)</td><td>0</td><td>3/12 (25.0%)</td><td>35/80 (43.8%)</td><td>1</td><td>42.4%</td><td>20/20</td><td>3/6</td><td>28/40 (70.0%)</td><td>12/20 (60.0%)</td><td>57.0%</td></tr>
+        <tr><td>v6 Stage 2 OPD (r=64)</td><td>6/12 (50.0%)</td><td>0</td><td>4/12 (33.3%)</td><td>33/80 (41.3%)</td><td>1</td><td>41.5%</td><td>20/20</td><td>3/6</td><td>35/40 (87.5%)</td><td>12/20 (60.0%)</td><td>58.1%</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Limitations and regressions</h2>
+  <ul>
+    <li>At temperature 0.2 across 3 seeds, Live OpenCode-tool repos (12 repos) averaged 36.11% &plusmn; 4.82% vs 38.89% &plusmn; 4.82% for Base 26B (&minus;2.78 points), even though greedy decoding was higher (41.67% vs 33.33%).</li>
+    <li>Under greedy decoding, Long-context Suite B (<code>longctx_live_repos</code>, 6 repos) dropped from 5 of 6 on Base 26B to 2 of 6 on <code>v2 OPD</code> (though at temperature 0.2 across 3 seeds <code>v2 OPD</code> outperformed Base 26B at 72.22% vs 55.55%). Turn-by-turn traces showed that <code>eval_opencode_real.py</code> told the agent <code>Working directory: /workspace/project</code> and stripped <code>/workspace/project/</code> in <code>read</code>, <code>edit</code> and <code>write</code>, whereas <code>bash</code> did not rewrite <code>/workspace/project</code> to the temporary workspace path. I kept the harness unchanged so all 14 checkpoints remained comparable.</li>
+    <li>Stage 3 offline DAPO (<code>stage3-v2-dapo</code>) reduced performance across all three coding suites compared with Stage 2 OPD, dropping from 54.7% to 38.8%.</li>
+    <li>All training and evaluation ran on a single NVIDIA H200 GPU with LoRA on attention projections only; full-parameter fine-tuning and multi-node expert parallelism were not tested.</li>
+    <li>BigCodeBench evaluation covers the first 80 v0.1.4 Instruct tasks whose Python libraries are installed in the evaluation container, rather than all 1,140 tasks.</li>
+  </ul>
+
+  <h2>How to reproduce</h2>
+  <p>Run the single-command three-seed evaluator on any public Halo image with 1&times; H200:</p>
+<pre><code>python3 projects/gemma4_swe/run_competition_eval.py \
+  --model google/gemma-4-26B-A4B-it \
+  --seeds 42,100,2026 \
+  --temperature 0.2 \
+  --out results_base_26b.json
+
+python3 projects/gemma4_swe/run_competition_eval.py \
+  --model YuvrajBiswal/gemma-4-26B-A4B-swe-halo \
+  --seeds 42,100,2026 \
+  --temperature 0.2 \
+  --out results_stage2_v2_opd.json</code></pre>
+
+  <p>Training commands on 1&times; H200:</p>
+<pre><code>python3 scripts/training/sft.py projects/gemma4_swe/configs/stage1_v2_sft_gemma4_26b_a4b.yaml
+python3 scripts/training/distillation/self_distill.py projects/gemma4_swe/configs/stage2_v2_opd_gemma4_26b_a4b.yaml</code></pre>
+
+  <h2>Platforms used</h2>
+  <ul>
+    <li><strong>Modal:</strong> Ran every GPU and CPU workload in <code>projects/gemma4_swe/modal_app.py</code>. This included six dataset-building and on-policy harvesting runs, 14 Halo SFT, Reverse-KL OPD and DAPO training and adapter-merge jobs on 1&times; NVIDIA H200 GPUs (about 15 minutes per SFT run and 4 minutes per OPD run), 22 single-seed and three-seed vLLM evaluations across seven suites on 1&times; H200, and the live scale-to-zero 256K-context OpenCode vLLM endpoint (<code>serve_opencode</code>). A shared Modal Volume (<code>veridoc-halo-runs</code>) stored datasets, merged checkpoints and evaluation JSONs across ephemeral H200 containers.</li>
+    <li><strong>Hugging Face:</strong> Hosted <code>google/gemma-4-26B-A4B-it</code>, the public source datasets, the published checkpoint (<a href="https://huggingface.co/YuvrajBiswal/gemma-4-26B-A4B-swe-halo" target="_blank" rel="noopener"><code>YuvrajBiswal/gemma-4-26B-A4B-swe-halo</code></a>), the training dataset (<a href="https://huggingface.co/datasets/YuvrajBiswal/gemma4-swe-halo-data-v2" target="_blank" rel="noopener"><code>YuvrajBiswal/gemma4-swe-halo-data-v2</code></a>), and this static writeup Space.</li>
+  </ul>
+
+  <h2>Third-party materials</h2>
+  <ul>
+    <li>Base model: <code>google/gemma-4-26B-A4B-it</code> under the Gemma Terms of Use.</li>
+    <li>Training framework and chat template: White Circle Halo (<code>scripts/training/sft.py</code>, <code>scripts/training/distillation/self_distill.py</code>, <code>jinja-templates/gemma4/gemma4-reasoning-effort.jinja</code>).</li>
+    <li>Source datasets: <code>nvidia/Open-SWE-Traces</code> v2.0, <code>KodCode/KodCode-V1</code>, <code>PrimeIntellect/verifiable-coding-problems</code>, <code>open-r1/codeforces-cots</code> in the v1 ablation only, <code>bigcode/bigcodebench</code> v0.1.4 and <code>openai/gsm8k</code>.</li>
+    <li>Inference server: vLLM with native Gemma-4 tool-call and reasoning parsers.</li>
+  </ul>
+
+  <footer>
+    White Circle Halo Competition · <code>ft-gemma</code> + <code>modal</code> · @yuvichh
+  </footer>
+</div>
+</body>
+</html>

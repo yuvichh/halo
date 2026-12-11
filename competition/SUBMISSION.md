@@ -37,7 +37,7 @@ Overall 7-suite execution-verified macro pass rate rose from 51.87% to 65.32%, a
 ## How to reproduce
 
 ```bash
-python3 projects/gemma4_swe/run_competition_eval.py --model <HF_CHECKPOINT_ID> --seeds 42,100,2026 --temperature 0.2 --out results_eval.json
+python3 projects/gemma4_swe/run_competition_eval.py --model YuvrajBiswal/gemma-4-26B-A4B-swe-halo --seeds 42,100,2026 --temperature 0.2 --out results_eval.json
 ```
 
 Needs 1x NVIDIA H200 GPU on the public Halo image. Runs in about 19 minutes for the fine-tuned checkpoint and 54 minutes for `google/gemma-4-26B-A4B-it`.

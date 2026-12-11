@@ -11,7 +11,7 @@ I post-trained `google/gemma-4-26B-A4B-it` with Halo into a concise software eng
 
 The Stage 2 checkpoint (`stage2-v2-opd`) eliminates truncation on both coding benchmarks: 0 of 12 OOD probes and 0 of 80 BigCodeBench tasks truncate. It raises the three-suite software engineering macro pass rate from 28.75% to 54.72% under greedy decoding on 1x H200, a gain of 26.0 percentage points. Across all seven execution-verified suites (190 tasks total), the overall average climbs from 51.8% to 61.7%. General math rises from 37.5% to 75.0% on GSM8K, and instruction following rises from 45.0% to 70.0% on IFEval.
 
-A second 24K-context, 100% on-policy checkpoint (`stage2-v6-opd`) trained with zero missing-reasoning turns reaches 87.5% on GSM8K and 74.6% on the four-suite real-world OpenCode harness. It serves live at 256K context on Modal for interactive OpenCode sessions.
+A second 24K-context, 100% on-policy checkpoint (`stage2-v6-opd`) trained with zero missing-reasoning turns reaches 87.5% on GSM8K under greedy decoding, though `stage2-v2-opd` outperforms it across three seeds (`65.32%` vs `52.94%`, including `72.22%` vs `16.67%` on 20K long-context repos) and serves live at 256K context on Modal for interactive OpenCode sessions.
 
 ## Method
 
@@ -106,7 +106,15 @@ python3 projects/gemma4_swe/run_competition_eval.py \
   --out results_base_26b.json
 ```
 
-Replace `--model` with the public HuggingFace checkpoint ID once published to measure the fine-tuned model under identical settings.
+Evaluate the published checkpoint under identical settings:
+
+```bash
+python3 projects/gemma4_swe/run_competition_eval.py \
+  --model YuvrajBiswal/gemma-4-26B-A4B-swe-halo \
+  --seeds 42,100,2026 \
+  --temperature 0.2 \
+  --out results_stage2_v2_opd.json
+```
 
 Training commands on 1x H200:
 
@@ -118,7 +126,7 @@ python3 scripts/training/distillation/self_distill.py projects/gemma4_swe/config
 ## Platforms used
 
 - **Modal:** Ran every GPU and CPU workload in `projects/gemma4_swe/modal_app.py`. This included six dataset-building and on-policy harvesting runs, 14 Halo SFT, Reverse-KL OPD and DAPO training and adapter-merge jobs on 1x NVIDIA H200 GPUs (about 15 minutes per SFT run and 4 minutes per OPD run), 22 single-seed and three-seed vLLM evaluations across seven suites on 1x H200, and the live scale-to-zero 256K-context OpenCode vLLM endpoint (`serve_opencode`). A shared Modal Volume (`veridoc-halo-runs`) stored datasets, merged checkpoints and evaluation JSONs across ephemeral H200 containers.
-- **Hugging Face:** Hosted `google/gemma-4-26B-A4B-it`, the public source datasets (`nvidia/Open-SWE-Traces`, `KodCode/KodCode-V1`, `PrimeIntellect/verifiable-coding-problems`, `bigcode/bigcodebench`, `openai/gsm8k`), and the published fine-tuned checkpoint and training datasets.
+- **Hugging Face:** Hosted `google/gemma-4-26B-A4B-it`, the public source datasets (`nvidia/Open-SWE-Traces`, `KodCode/KodCode-V1`, `PrimeIntellect/verifiable-coding-problems`, `bigcode/bigcodebench`, `openai/gsm8k`), the published checkpoint (`YuvrajBiswal/gemma-4-26B-A4B-swe-halo`), the training dataset (`YuvrajBiswal/gemma4-swe-halo-data-v2`), and this public writeup Space.
 
 ## Third-party materials
 
