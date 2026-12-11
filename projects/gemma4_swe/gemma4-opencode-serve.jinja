@@ -246,6 +246,28 @@
         {{- '<|channel>thought\n' + thinking_text + '\n<channel|>' -}}
     {%- endif -%}
 
+            {%- set captured_content -%}
+            {%- if message.get('content') is string -%}
+                {%- if role == 'model' -%}
+                    {{- strip_thinking(message['content']) -}}
+                {%- else -%}
+                    {{- message['content'] | trim -}}
+                {%- endif -%}
+            {%- elif message.get('content') is sequence -%}
+                {%- for item in message['content'] -%}
+                    {%- if item.get('type') == 'text' -%}
+                        {%- if role == 'model' -%}
+                            {{- strip_thinking(item['text']) -}}
+                        {%- else -%}
+                            {{- item['text'] | trim -}}
+                        {%- endif -%}
+                    {%- endif -%}
+                {%- endfor -%}
+            {%- endif -%}
+            {%- endset -%}
+
+            {{- captured_content -}}
+
             {%- if message.get('tool_calls') -%}
                 {%- for tool_call in message.get('tool_calls') -%}
                     {%- set function = tool_call['function'] -%}
@@ -308,29 +330,6 @@
                 {%- endfor -%}
             {%- endif -%}
 
-            {%- set captured_content -%}
-            {%- if message.get('content') is string -%}
-                {%- if role == 'model' -%}
-                    {{- strip_thinking(message['content']) -}}
-                {%- else -%}
-                    {{- message['content'] | trim -}}
-                {%- endif -%}
-            {%- elif message.get('content') is sequence -%}
-                {%- for item in message['content'] -%}
-                    {%- if item.get('type') == 'text' -%}
-                        {%- if role == 'model' -%}
-                            {{- strip_thinking(item['text']) -}}
-                        {%- else -%}
-                            {{- item['text'] | trim -}}
-                        {%- endif -%}
-                    {%- endif -%}
-                {%- endfor -%}
-            {%- endif -%}
-            {%- endset -%}
-
-            {{- captured_content -}}
-            {%- set has_content = captured_content | trim | length > 0 -%}
-
         {#- Forward-scan: find next non-tool message role for continuation detection -#}
         {%- set next_nt = namespace(role=None, found=false) -%}
         {%- for j in range(loop.index0 + 1, loop_messages | length) -%}
@@ -350,9 +349,14 @@
 
         {%- if ns.prev_message_type == 'tool_call' and not ns_tr_out.flag -%}
             {{- '<|tool_response>' -}}
+            {%- set ns.turn_closed = false -%}
         {%- elif continues_into_next -%}
-        {%- elif not (ns_tr_out.flag and not has_content and not next_nt.found) -%}
+            {%- set ns.turn_closed = false -%}
+        {%- elif ns_tr_out.flag and not next_nt.found -%}
+            {%- set ns.turn_closed = false -%}
+        {%- else -%}
             {{- '<turn|>\n' -}}
+            {%- set ns.turn_closed = true -%}
         {%- endif -%}
 
     {#- Track previous non-tool role for next iteration (avoids O(n) backward scan) -#}
@@ -361,7 +365,7 @@
 {%- endfor -%}
 
 {%- if add_generation_prompt -%}
-    {%- if ns.prev_message_type != 'tool_response' and ns.prev_message_type != 'tool_call' -%}
+    {%- if ns.turn_closed is not defined or ns.turn_closed -%}
         {{- '<|turn>model\n' -}}
         {%- if not thinking -%}
             {{- '<|channel>thought\n<channel|>' -}}
