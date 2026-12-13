@@ -61,6 +61,9 @@ result:
     - {label: "Clean-checkout rerun, long-context 20K live coding repos (3-seed mean %)", baseline: 55.55, value: 50.00}
     - {label: "Clean-checkout rerun, GSM8K test math (3-seed mean %)", baseline: 42.50, value: 85.00}
     - {label: "Clean-checkout rerun, IFEval instruction checks (3-seed mean %)", baseline: 50.00, value: 73.33}
+    - {label: "Fresh items, BigCodeBench v0.1.4 runnable tasks 81 to 160 (80 tasks, seed 42, 1 run %)", baseline: 36.25, value: 48.75}
+    - {label: "Fresh items, GSM8K test problems 41 to 240 (200 problems, seed 42, 1 run %)", baseline: 44.00, value: 80.50}
+    - {label: "Fresh-items run, 7-suite overall macro with the other five suites on repeat items (seed 42, 1 run %)", baseline: 51.38, value: 67.06}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -120,6 +123,11 @@ artifacts:
   - "projects/gemma4_swe/results/comp_3seed_repro_clean_hf_s42.json"
   - "projects/gemma4_swe/results/comp_3seed_repro_clean_hf_s100_2026.json"
   - "projects/gemma4_swe/results/contamination_audit.json"
+  - "projects/gemma4_swe/results/contamination_audit_fresh.json"
+  - "projects/gemma4_swe/results/comp_3seed_fresh_base_s42.json"
+  - "projects/gemma4_swe/results/comp_3seed_fresh_base_s42_seed42_swe.json"
+  - "projects/gemma4_swe/results/comp_3seed_fresh_v2_s42.json"
+  - "projects/gemma4_swe/results/comp_3seed_fresh_v2_s42_seed42_swe.json"
   - "projects/gemma4_swe/results/base_26b.json"
   - "projects/gemma4_swe/results/stage2_v2_opd.json"
   - "projects/gemma4_swe/results/opencode_real_base_26b.json"
@@ -152,7 +160,8 @@ notes: >-
   scored 62.41% +/- 2.21% overall and 48.43% +/- 3.57% on coding over the same seeds, with seeds at
   59.87%, 63.89% and 63.48%. A word 13-gram audit (projects/gemma4_swe/contamination_audit.py) finds no
   overlap between the 917 training rows and 187 of the 190 eval items; the other three are
-  BigCodeBench tasks that share only the alphabet or a run of consecutive numbers. GSM8K runs with a
+  BigCodeBench tasks that share only the alphabet or a run of consecutive numbers. The same audit finds
+  no overlap for the 280 fresh items (80 BigCodeBench tasks, 200 GSM8K problems). GSM8K runs with a
   1,024-token cap that includes reasoning. PR-review follow-up (separate, unpublished checkpoint,
   one run): on Qodo/PR-Review-Bench (100 PRs, 580 defects), judge F1 rose from 2.4% for the base model
   to 26.0%; the base model ran out of tokens on 95 of 100 PRs. Easiest rerun:

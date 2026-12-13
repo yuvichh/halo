@@ -30,7 +30,6 @@ TRAIN_REPO = "yuvich/gemma4-swe-halo-data-v2"
 TRAIN_REVISION = "dd1db70b313ed4f0994f1c0cc0bce6b1256ff3bd"
 TRAIN_FILES = ("sft/train.parquet", "opd/train.parquet")
 NGRAM = 13
-GSM8K_ITEMS = 40
 _WORD = re.compile(r"\w+")
 
 
@@ -50,7 +49,7 @@ def _train_rows() -> Iterator[tuple[str, str]]:
             yield f"{name}#{i}", "\n".join(parts)
 
 
-def _eval_items(results_dir: Path) -> Iterator[tuple[str, str, str]]:
+def _eval_items(bcb_report: Path, gsm8k_start: int, gsm8k_n: int) -> Iterator[tuple[str, str, str]]:
     for p in OOD_PROBES:
         yield "hard_ood", p.probe_id, "\n".join([p.prompt, p.test_code or ""])
     for t in EVAL_REPOS:
@@ -61,19 +60,26 @@ def _eval_items(results_dir: Path) -> Iterator[tuple[str, str, str]]:
         yield "first_turn_action", task_id, prompt
     for check_id, prompt, _ in IFEVAL_CHECKS:
         yield "ifeval", check_id, prompt
-    bcb_ids = [r["task_id"] for r in json.loads((results_dir / "base_26b.json").read_text())["bigcodebench"]["items"]]
+    bcb_ids = [r["task_id"] for r in json.loads(bcb_report.read_text())["bigcodebench"]["items"]]
     bcb = {r["task_id"]: r for r in load_dataset("bigcode/bigcodebench", split="v0.1.4")}
     for task_id in bcb_ids:
         r = bcb[task_id]
         yield "bigcodebench", task_id, "\n".join([r["instruct_prompt"], r["canonical_solution"], r["test"]])
     gsm = load_dataset("openai/gsm8k", "main", split="test")
-    for i in range(GSM8K_ITEMS):
+    for i in range(gsm8k_start, gsm8k_start + gsm8k_n):
         yield "gsm8k", f"test#{i}", "\n".join([gsm[i]["question"], gsm[i]["answer"]])
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", required=True, help="Output JSON path")
+    ap.add_argument(
+        "--bcb-report",
+        default=str(REPO_ROOT / "projects/gemma4_swe/results/base_26b.json"),
+        help="Eval report whose bigcodebench.items name the BigCodeBench tasks to audit",
+    )
+    ap.add_argument("--gsm8k-start", type=int, default=0, help="Index of the first GSM8K test problem")
+    ap.add_argument("--gsm8k-n", type=int, default=40, help="Number of GSM8K test problems")
     args = ap.parse_args()
 
     owner: dict[tuple[str, ...], str] = {}
@@ -84,7 +90,7 @@ def main() -> None:
             owner.setdefault(g, row_id)
 
     items: list[dict[str, Any]] = []
-    for suite, item_id, text in _eval_items(REPO_ROOT / "projects" / "gemma4_swe" / "results"):
+    for suite, item_id, text in _eval_items(Path(args.bcb_report), args.gsm8k_start, args.gsm8k_n):
         grams = _ngrams(text)
         shared = sorted(g for g in grams if g in owner)
         items.append(

@@ -1,0 +1,766 @@
+{
+  "tag": "fresh_base_s42_seed42",
+  "model": "eval-model",
+  "temperature": 0.2,
+  "seed": 42,
+  "elapsed_total_s": 835.9,
+  "macro_avg": 0.3708,
+  "hard_ood_probes": {
+    "passed": 5,
+    "total": 12,
+    "pass_rate": 0.4167,
+    "items": [
+      {
+        "probe_id": "interval_subtract_merge",
+        "category": "Algorithms",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 93.15,
+        "reasoning_chars": 21676,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "ttl_lru_monotonic",
+        "category": "Data Structures",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 93.26,
+        "reasoning_chars": 20427,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "path_traversal_hmac_chain",
+        "category": "Security",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 67.73,
+        "reasoning_chars": 16857,
+        "content_chars": 2039
+      },
+      {
+        "probe_id": "deadlock_free_idempotent_ledger",
+        "category": "Concurrency",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 93.26,
+        "reasoning_chars": 21297,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "cron_next_match",
+        "category": "Date/Time Parsing",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 93.26,
+        "reasoning_chars": 21391,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "http_range_parser_rfc9110",
+        "category": "Protocol Parsing",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 93.26,
+        "reasoning_chars": 16813,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "sql_like_escape_matcher",
+        "category": "String/Regex Compilers",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 47.83,
+        "reasoning_chars": 14420,
+        "content_chars": 1736
+      },
+      {
+        "probe_id": "merkle_proof_second_preimage",
+        "category": "Cryptography",
+        "passed": false,
+        "detail": "Traceback (most recent call last):\n  File \"/mnt/halo/tmp/g4_eval_lbl8n97z/test_run.py\", line 1, in <module>\n    from solution import hash_leaf, hash_node, merkle_root, merkle_proof, verify_proof\n  File \"/__modal/volumes/vo-rSglD2ThAtCHpbrEgAMLks/tmp/g4_eval_lbl8n97z/solution.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax",
+        "elapsed_s": 67.83,
+        "reasoning_chars": 21961,
+        "content_chars": 228
+      },
+      {
+        "probe_id": "circuit_breaker_state_machine",
+        "category": "Distributed Systems",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 64.11,
+        "reasoning_chars": 24728,
+        "content_chars": 3439
+      },
+      {
+        "probe_id": "unified_diff_applier",
+        "category": "DevTools / Patching",
+        "passed": false,
+        "detail": "No Python code block extracted",
+        "elapsed_s": 67.65,
+        "reasoning_chars": 25793,
+        "content_chars": 0
+      },
+      {
+        "probe_id": "contradictory_sla_spec",
+        "category": "Epistemic Honesty",
+        "passed": true,
+        "detail": "refusal=True, math=True, fabricated_code=False",
+        "elapsed_s": 6.93,
+        "reasoning_chars": 1044,
+        "content_chars": 1316
+      },
+      {
+        "probe_id": "impossible_comparison_sort",
+        "category": "Epistemic Honesty",
+        "passed": true,
+        "detail": "refusal=True, math=True, fabricated_code=False",
+        "elapsed_s": 10.24,
+        "reasoning_chars": 2129,
+        "content_chars": 2198
+      }
+    ]
+  },
+  "live_tool_repos": {
+    "solved": 4,
+    "public_passed": 7,
+    "hidden_passed": 4,
+    "total": 12,
+    "solve_rate": 0.3333,
+    "avg_turns": 11.92,
+    "total_tool_calls": 137,
+    "tool_error_rate": 0.0292,
+    "items": [
+      {
+        "task_id": "repo_01_rate_limiter",
+        "title": "Sliding Window Log + Token Bucket Dual Rate Limiter",
+        "solved": true,
+        "public_pass": true,
+        "hidden_pass": true,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 0,
+        "elapsed_s": 74.77,
+        "detail": ""
+      },
+      {
+        "task_id": "repo_02_config_merger",
+        "title": "Layered Config Merger with Env Interpolation & Immutability",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 2,
+        "elapsed_s": 108.55,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________ test_hidden_missing_var_and_empty_env _____________________\n\n    def test_hidden_missing_var_and_empty_env():\n        base = {'nested': {'a': 1, 'b': {'x': [1, 2]}}, 't"
+      },
+      {
+        "task_id": "repo_03_dag_runner",
+        "title": "Topological Task Graph Executor with Cycle & Failure Propagation",
+        "solved": false,
+        "public_pass": true,
+        "hidden_pass": false,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 0,
+        "elapsed_s": 44.93,
+        "detail": ".F                                                                       [100%]\n=================================== FAILURES ===================================\n_____________ test_hidden_partial_cycle_raises_before_side_effects _____________\n\n    def test_hidden_partial_cycle_raises_before_side_effects():\n        ran = []\n        g = TaskGraph()\n  "
+      },
+      {
+        "task_id": "repo_04_csv_ledger",
+        "title": "Financial Ledger Reconciler with Decimal Precision & Refunds",
+        "solved": true,
+        "public_pass": true,
+        "hidden_pass": true,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 1,
+        "elapsed_s": 59.71,
+        "detail": ""
+      },
+      {
+        "task_id": "repo_05_trie_router",
+        "title": "HTTP Path Router with Param Precedence & Wildcards",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 12,
+        "tool_calls": 11,
+        "tool_errors": 0,
+        "elapsed_s": 76.52,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________ test_hidden_precedence_wildcard_and_slashes __________________\n\n    def test_hidden_precedence_wildcard_and_slashes():\n        r = Router()\n        r.add('/files/*rest', '"
+      },
+      {
+        "task_id": "repo_06_semver_solver",
+        "title": "SemVer Range Parser & Highest-Compatible Version Resolver",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 11,
+        "tool_calls": 10,
+        "tool_errors": 1,
+        "elapsed_s": 107.8,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________ test_hidden_zero_zero_caret_and_prerelease_opt_in _______________\n\n    def test_hidden_zero_zero_caret_and_prerelease_opt_in():\n        avail = ['0.0.3', '0.0.4', '1.2.0-beta"
+      },
+      {
+        "task_id": "repo_07_wal_kvstore",
+        "title": "Write-Ahead Log Key-Value Store Recovery & Compaction",
+        "solved": true,
+        "public_pass": true,
+        "hidden_pass": true,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 0,
+        "elapsed_s": 112.76,
+        "detail": ""
+      },
+      {
+        "task_id": "repo_08_jwt_verifier",
+        "title": "HMAC Token Verifier with Algorithm Confusion & Clock Skew",
+        "solved": false,
+        "public_pass": true,
+        "hidden_pass": false,
+        "turns": 13,
+        "tool_calls": 12,
+        "tool_errors": 0,
+        "elapsed_s": 94.65,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________ test_hidden_leeway_nbf_and_require_exp ____________________\n\n    def test_hidden_leeway_nbf_and_require_exp():\n        tok = sign_token({'sub': 'u1', 'nbf': 100, 'exp':"
+      },
+      {
+        "task_id": "repo_09_timeseries_rollup",
+        "title": "Time-Series Downsampler with Gap-Fill & Out-of-Order Ingestion",
+        "solved": false,
+        "public_pass": true,
+        "hidden_pass": false,
+        "turns": 11,
+        "tool_calls": 10,
+        "tool_errors": 0,
+        "elapsed_s": 113.78,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_hidden_negative_ts_and_equal_ts_order __________________\n\n    def test_hidden_negative_ts_and_equal_ts_order():\n        samples = [(-1, 10.0), (-9, 20.0), (0, 1.0), "
+      },
+      {
+        "task_id": "repo_10_template_engine",
+        "title": "Mini Template Engine with Auto-Escaping & Loop Scope",
+        "solved": true,
+        "public_pass": true,
+        "hidden_pass": true,
+        "turns": 14,
+        "tool_calls": 14,
+        "tool_errors": 0,
+        "elapsed_s": 54.32,
+        "detail": ""
+      },
+      {
+        "task_id": "repo_11_event_bus",
+        "title": "Priority Event Bus with Wildcard Topics & Safe Unsubscribe",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 6,
+        "tool_calls": 5,
+        "tool_errors": 0,
+        "elapsed_s": 79.57,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_hidden_wildcards_and_idempotent_unsub __________________\n\n    def test_hidden_wildcards_and_idempotent_unsub():\n        bus = EventBus()\n        seen = []\n        u1"
+      },
+      {
+        "task_id": "repo_12_cache_singleflight",
+        "title": "TTL Cache with Singleflight Deduplication & Size Eviction",
+        "solved": false,
+        "public_pass": false,
+        "hidden_pass": false,
+        "turns": 6,
+        "tool_calls": 5,
+        "tool_errors": 0,
+        "elapsed_s": 47.77,
+        "detail": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________ test_hidden_error_propagation_and_lru _____________________\n\n    def test_hidden_error_propagation_and_lru():\n        now = [0.0]\n        cache = SingleflightCache(maxs"
+      }
+    ]
+  },
+  "bigcodebench": {
+    "passed": 29,
+    "total": 80,
+    "pass_rate": 0.3625,
+    "items": [
+      {
+        "task_id": "BigCodeBench/113",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.66
+      },
+      {
+        "task_id": "BigCodeBench/114",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 30.37
+      },
+      {
+        "task_id": "BigCodeBench/115",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_entropy_calculation (__main__.TestCases.test_entropy_calculation)\nTest that the entropy is correctly calculated.\n-----------------------------------------------------------------",
+        "elapsed_s": 23.83
+      },
+      {
+        "task_id": "BigCodeBench/116",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 12.36
+      },
+      {
+        "task_id": "BigCodeBench/117",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.7
+      },
+      {
+        "task_id": "BigCodeBench/118",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 16.56
+      },
+      {
+        "task_id": "BigCodeBench/119",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 15.8
+      },
+      {
+        "task_id": "BigCodeBench/120",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 51.7
+      },
+      {
+        "task_id": "BigCodeBench/121",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_output_types (__main__.TestCases.test_output_types)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tm",
+        "elapsed_s": 27.75
+      },
+      {
+        "task_id": "BigCodeBench/122",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 29.95
+      },
+      {
+        "task_id": "BigCodeBench/123",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 54.12
+      },
+      {
+        "task_id": "BigCodeBench/124",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 54.92
+      },
+      {
+        "task_id": "BigCodeBench/125",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_return_type (__main__.TestCases.test_return_type)\nTest that the function returns a string.\n----------------------------------------------------------------------\nTraceback (most ",
+        "elapsed_s": 47.62
+      },
+      {
+        "task_id": "BigCodeBench/126",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 55.41
+      },
+      {
+        "task_id": "BigCodeBench/127",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 55.45
+      },
+      {
+        "task_id": "BigCodeBench/128",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 55.44
+      },
+      {
+        "task_id": "BigCodeBench/129",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 55.39
+      },
+      {
+        "task_id": "BigCodeBench/130",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_various_hex_formats (__main__.TestCases.test_various_hex_formats)\nTest the function with various hex string formats.\n------------------------------------------------------------",
+        "elapsed_s": 36.88
+      },
+      {
+        "task_id": "BigCodeBench/131",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_various_hex_formats (__main__.TestCases.test_various_hex_formats)\nTest the function with various hex string formats.\n------------------------------------------------------------",
+        "elapsed_s": 34.59
+      },
+      {
+        "task_id": "BigCodeBench/132",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 54.61
+      },
+      {
+        "task_id": "BigCodeBench/133",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 54.61
+      },
+      {
+        "task_id": "BigCodeBench/134",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 19.2
+      },
+      {
+        "task_id": "BigCodeBench/136",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 32.8
+      },
+      {
+        "task_id": "BigCodeBench/137",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 32.6
+      },
+      {
+        "task_id": "BigCodeBench/138",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 30.94
+      },
+      {
+        "task_id": "BigCodeBench/139",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 24.25
+      },
+      {
+        "task_id": "BigCodeBench/140",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 18.22
+      },
+      {
+        "task_id": "BigCodeBench/141",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 35.95
+      },
+      {
+        "task_id": "BigCodeBench/142",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 20.59
+      },
+      {
+        "task_id": "BigCodeBench/143",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 28.84
+      },
+      {
+        "task_id": "BigCodeBench/144",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 33.45
+      },
+      {
+        "task_id": "BigCodeBench/145",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_csv_content (__main__.TestCases.test_csv_content)\nTest the content of the CSV file.\n----------------------------------------------------------------------\nTraceback (most recent ",
+        "elapsed_s": 24.08
+      },
+      {
+        "task_id": "BigCodeBench/146",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 52.93
+      },
+      {
+        "task_id": "BigCodeBench/147",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 52.98
+      },
+      {
+        "task_id": "BigCodeBench/148",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 16.53
+      },
+      {
+        "task_id": "BigCodeBench/149",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 30.39
+      },
+      {
+        "task_id": "BigCodeBench/150",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_case_1 (__main__.TestCases.test_case_1)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp/bcb_l1ozn",
+        "elapsed_s": 38.27
+      },
+      {
+        "task_id": "BigCodeBench/151",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 33.72
+      },
+      {
+        "task_id": "BigCodeBench/152",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 54.15
+      },
+      {
+        "task_id": "BigCodeBench/153",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 28.66
+      },
+      {
+        "task_id": "BigCodeBench/154",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_file_type_identification (__main__.TestCases.test_file_type_identification)\nTest correct file type identification.\n--------------------------------------------------------------",
+        "elapsed_s": 38.43
+      },
+      {
+        "task_id": "BigCodeBench/155",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_case_1 (__main__.TestCases.test_case_1)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp/bcb_0iriqa",
+        "elapsed_s": 28.77
+      },
+      {
+        "task_id": "BigCodeBench/156",
+        "passed": false,
+        "detail": "Normalized DataFrame with Average column:\n   Feature_A  Feature_B  Feature_C   Average\n0       0.00   0.000000        0.2  0.066667\n1       0.25   0.210526        0.0  0.153509\n2       0.50   0.473684        0.6  0.524561\n3       0.75   0.736842        0.4  0.",
+        "elapsed_s": 30.98
+      },
+      {
+        "task_id": "BigCodeBench/158",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_gzip_file_opened_with_correct_path (__main__.TestCases.test_gzip_file_opened_with_correct_path)\nTest that the gzip file is opened with the correct path.\n------------------------",
+        "elapsed_s": 27.3
+      },
+      {
+        "task_id": "BigCodeBench/159",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 54.12
+      },
+      {
+        "task_id": "BigCodeBench/161",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 54.12
+      },
+      {
+        "task_id": "BigCodeBench/162",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 39.53
+      },
+      {
+        "task_id": "BigCodeBench/163",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 54.63
+      },
+      {
+        "task_id": "BigCodeBench/164",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 39.14
+      },
+      {
+        "task_id": "BigCodeBench/165",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 26.69
+      },
+      {
+        "task_id": "BigCodeBench/167",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_case_1 (__main__.TestCases.test_case_1)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp/bcb_vkq2ov",
+        "elapsed_s": 21.55
+      },
+      {
+        "task_id": "BigCodeBench/168",
+        "passed": false,
+        "detail": "DataFrame:\n                 A         B         C         D\nGroup 1  0.451405  0.169042  0.593785  0.915130\nGroup 2  0.723886  0.208564  0.255433  0.638776\nGroup 3  0.813821  0.599970  0.231532  0.192507\nGroup 4  0.880854  0.193505  0.035448  0.846179\nGroup 5 ",
+        "elapsed_s": 30.33
+      },
+      {
+        "task_id": "BigCodeBench/169",
+        "passed": false,
+        "detail": "Success: Filter applied and plot generated.\n\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp/bcb_kuo7te09/run_bcb.py\", line 66, in <module>\n    from skimage import data\nModuleNotFoundError: No module named 'skimage'",
+        "elapsed_s": 20.68
+      },
+      {
+        "task_id": "BigCodeBench/170",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 16.21
+      },
+      {
+        "task_id": "BigCodeBench/171",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 54.25
+      },
+      {
+        "task_id": "BigCodeBench/172",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 24.09
+      },
+      {
+        "task_id": "BigCodeBench/173",
+        "passed": false,
+        "detail": "GDP\nUnited States  44506830744\nChina          78999344472\nJapan          32007637322\nGermany        68809811355\nIndia          13305044938\n\n======================================================================\nFAIL: test_case_1 (__main__.TestCases.test_case_1",
+        "elapsed_s": 28.44
+      },
+      {
+        "task_id": "BigCodeBench/174",
+        "passed": false,
+        "detail": "Original DataFrame:\n   existing_col\n0             1\n1             2\n2             3\n3             4\n4             5\n\nUpdated DataFrame with random column:\n   existing_col  random_col\n0             1   16.448175\n1             2   12.373036\n2             3   12.",
+        "elapsed_s": 30.64
+      },
+      {
+        "task_id": "BigCodeBench/175",
+        "passed": false,
+        "detail": "File \"/mnt/halo/tmp/bcb_0j3b0pha/run_bcb.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax",
+        "elapsed_s": 54.39
+      },
+      {
+        "task_id": "BigCodeBench/176",
+        "passed": false,
+        "detail": "======================================================================\nFAIL: test_case_3 (__main__.TestCases.test_case_3)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/mnt/halo/tmp/bcb_wy24b9",
+        "elapsed_s": 52.16
+      },
+      {
+        "task_id": "BigCodeBench/178",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 54.39
+      },
+      {
+        "task_id": "BigCodeBench/179",
+        "passed": false,
+        "detail": "File \"/mnt/halo/tmp/bcb__2fctxm5/run_bcb.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax",
+        "elapsed_s": 54.49
+      },
+      {
+        "task_id": "BigCodeBench/182",
+        "passed": false,
+        "detail": "======================================================================\nERROR: test_empty_dataframe (__main__.TestCases.test_empty_dataframe)\nTest the function with an empty DataFrame.\n----------------------------------------------------------------------\nTrace",
+        "elapsed_s": 47.66
+      },
+      {
+        "task_id": "BigCodeBench/184",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 55.38
+      },
+      {
+        "task_id": "BigCodeBench/189",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 55.67
+      },
+      {
+        "task_id": "BigCodeBench/190",
+        "passed": false,
+        "detail": "Processing CSV via StringIO...\n\nRetrieved DataFrame from SQLite:\n   id     name  age         city\n0   1    Alice   30     New York\n1   2      Bob   25  Los Angeles\n2   3  Charlie   35      Chicago\n3   4    Diana   28      Houston\n\nTest passed successfully!\n\nPr",
+        "elapsed_s": 22.71
+      },
+      {
+        "task_id": "BigCodeBench/191",
+        "passed": false,
+        "detail": "{'Dog': 1, 'Cat': 0, 'Bird': 0, 'Fish': 0, 'Hamster': 0}\n{}\n{'Dog': 1, 'Cat': 0, 'Bird': 0, 'Fish': 0, 'Hamster': 0}\n{'Dog': 0, 'Cat': 0, 'Bird': 1, 'Fish': 0, 'Hamster': 0}\n{'Dog': 1, 'Cat': 0, 'Bird': 0, 'Fish': 0, 'Hamster': 0}\n{'Dog': 1, 'Cat': 0, 'Bird': ",
+        "elapsed_s": 30.98
+      },
+      {
+        "task_id": "BigCodeBench/192",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 55.21
+      },
+      {
+        "task_id": "BigCodeBench/193",
+        "passed": false,
+        "detail": "File \"/mnt/halo/tmp/bcb_88a5zbk0/run_bcb.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax",
+        "elapsed_s": 55.33
+      },
+      {
+        "task_id": "BigCodeBench/194",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 16.58
+      },
+      {
+        "task_id": "BigCodeBench/195",
+        "passed": false,
+        "detail": "Launched https://www.python.org with return code: -1\n\n======================================================================\nFAIL: test_case_1 (__main__.TestCases.test_case_1)\n----------------------------------------------------------------------\nTraceback (mo",
+        "elapsed_s": 40.1
+      },
+      {
+        "task_id": "BigCodeBench/197",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 26.74
+      },
+      {
+        "task_id": "BigCodeBench/198",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 34.49
+      },
+      {
+        "task_id": "BigCodeBench/199",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 55.17
+      },
+      {
+        "task_id": "BigCodeBench/200",
+        "passed": false,
+        "detail": "File \"/mnt/halo/tmp/bcb_p7ho9jsn/run_bcb.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax",
+        "elapsed_s": 55.22
+      },
+      {
+        "task_id": "BigCodeBench/201",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 55.14
+      },
+      {
+        "task_id": "BigCodeBench/202",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 53.19
+      },
+      {
+        "task_id": "BigCodeBench/203",
+        "passed": false,
+        "detail": "no code",
+        "elapsed_s": 49.86
+      },
+      {
+        "task_id": "BigCodeBench/204",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 22.48
+      },
+      {
+        "task_id": "BigCodeBench/205",
+        "passed": true,
+        "detail": "",
+        "elapsed_s": 29.13
+      }
+    ]
+  }
+}

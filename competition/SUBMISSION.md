@@ -38,6 +38,8 @@ A clean-checkout rerun on Dec 13 scored the published Hugging Face checkpoint at
 
 A word 13-gram audit (`projects/gemma4_swe/contamination_audit.py`, report in `results/contamination_audit.json`) finds no overlap between the 917 training rows and 187 of the 190 eval items. The other three are BigCodeBench tasks that share only the alphabet or a run of consecutive numbers. GSM8K runs with a 1,024-token cap that includes reasoning, so its gain mostly reflects answering within a budget, not new math skill.
 
+On items that played no part in training or checkpoint choice, the 80 next runnable BigCodeBench tasks and GSM8K test problems 41 to 240, one run at seed 42 raised the scores from 36.25% to 48.75% and from 44.00% to 80.50%. The audit finds no 13-gram overlap with training for these 280 items. Rerun with `--seeds 42 --bcb-skip 80 --gsm8k-start 40 --gsm8k-n 200`.
+
 ## PR-review follow-up (not the judged model)
 
 After v2, I applied the same recipe to pull-request review in a separate checkpoint, measured in one run and not published. On `Qodo/PR-Review-Bench` (100 PRs, 580 defects), `Qwen/Qwen2.5-32B-Instruct` judge F1 rose from 2.4% for the base model to 26.0%, mostly because the base model ran out of tokens on 95 of 100 PRs. The writeup has the details, and the reports are in `projects/gemma4_swe/results/pr_review_*.json`.
@@ -81,7 +83,7 @@ Both run `python3 projects/gemma4_swe/run_competition_eval.py --model <model> --
 - In the clean-checkout rerun, long-context repos scored 50.00% on every seed, below the base model's 55.55%, and live multi-file repos fell to 30.56%.
 - Stage 3 offline DAPO lowered greedy 3-suite coding from 54.72% to 38.8% and was discarded.
 - Single-H200 attention-only LoRA (`r=64`) only; full-parameter fine-tuning and multi-node expert parallelism were not tested.
-- The same seven suites were used to choose among the 14 checkpoints, so they are not a fresh test of the final pick.
+- The same seven suites were used to choose among the 14 checkpoints, so they are not a fresh test of the final pick. The fresh-item check covers BigCodeBench and GSM8K only, in one run.
 - BigCodeBench evaluates the first 80 v0.1.4 Instruct tasks whose Python libraries are installed in the container.
 
 ## Acknowledgment

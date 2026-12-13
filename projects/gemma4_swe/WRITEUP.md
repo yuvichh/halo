@@ -116,6 +116,21 @@ python3 projects/gemma4_swe/contamination_audit.py --out /tmp/contamination_audi
 
 GSM8K and the instruction checks run with a 1,024-token cap that includes reasoning. The base model's 42.5% on GSM8K is low for a model of its size, so read that gain as answering within a budget, the same effect as on the coding suites, rather than new math skill.
 
+### Fresh items
+
+The suites above also chose among the 14 checkpoints. To test on items that played no part in that choice, I ran the 81st to 160th runnable BigCodeBench tasks (IDs 113 to 205) and GSM8K test problems 41 to 240, once each at seed 42 and temperature 0.2. The audit finds no 13-gram overlap between these 280 items and the training rows (`projects/gemma4_swe/results/contamination_audit_fresh.json`).
+
+| Fresh suite | Base 26B | v2 OPD |
+|---|---:|---:|
+| BigCodeBench v0.1.4, 80 new tasks | 29/80 (36.25%) | 39/80 (48.75%) |
+| GSM8K test, 200 new problems | 88/200 (44.00%) | 161/200 (80.50%) |
+
+The same runs repeated the other five suites on their usual items. `comp_3seed_fresh_base_s42.json` and `comp_3seed_fresh_v2_s42.json` hold every number, and this command reruns the check:
+
+```bash
+modal run projects/gemma4_swe/modal_app.py::eval_comp_3seed --tag fresh --model-path yuvich/gemma-4-26B-A4B-swe-halo --seeds 42 --bcb-skip 80 --gsm8k-start 40 --gsm8k-n 200
+```
+
 ## Limitations and regressions
 
 - At temperature 0.2 across 3 seeds, live multi-file coding repos (12 repos) averaged 36.11% ± 4.82% vs 38.89% ± 4.82% for Base 26B (-2.78 points), even though greedy decoding was higher (41.67% vs 33.33%).
@@ -123,7 +138,7 @@ GSM8K and the instruction checks run with a 1,024-token cap that includes reason
 - In the clean-checkout rerun, long-context repos scored 50.00% on every seed, below the base model's 55.55%, and live multi-file repos fell to 30.56%.
 - Stage 3 offline DAPO (`stage3-v2-dapo`) reduced performance across all three coding suites compared with Stage 2 OPD, dropping from 54.7% to 38.8%.
 - All training and evaluation ran on a single NVIDIA H200 GPU with LoRA on attention projections only; full-parameter fine-tuning and multi-node expert parallelism were not tested.
-- The same seven suites were used to choose among the 14 checkpoints, so they are not a fresh test of the final pick. The clean-checkout rerun repeats them with new samples but adds no new items.
+- The same seven suites were used to choose among the 14 checkpoints, so they are not a fresh test of the final pick. The fresh-item check covers BigCodeBench and GSM8K only, in one run.
 - BigCodeBench evaluation covers the first 80 v0.1.4 Instruct tasks whose Python libraries are installed in the evaluation container, rather than all 1,140 tasks.
 
 ## Pull-request review follow-up

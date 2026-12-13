@@ -1,0 +1,43 @@
+{
+  "ngram": 13,
+  "train": {
+    "repo": "yuvich/gemma4-swe-halo-data-v2",
+    "revision": "dd1db70b313ed4f0994f1c0cc0bce6b1256ff3bd",
+    "files": [
+      "sft/train.parquet",
+      "opd/train.parquet"
+    ],
+    "rows": 917
+  },
+  "suites": {
+    "hard_ood": {
+      "items": 12,
+      "flagged": 0
+    },
+    "live_repos": {
+      "items": 12,
+      "flagged": 0
+    },
+    "longctx_repos": {
+      "items": 6,
+      "flagged": 0
+    },
+    "first_turn_action": {
+      "items": 20,
+      "flagged": 0
+    },
+    "ifeval": {
+      "items": 20,
+      "flagged": 0
+    },
+    "bigcodebench": {
+      "items": 80,
+      "flagged": 0
+    },
+    "gsm8k": {
+      "items": 200,
+      "flagged": 0
+    }
+  },
+  "flagged": []
+}

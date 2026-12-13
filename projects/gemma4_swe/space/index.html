@@ -356,6 +356,20 @@
 <pre><code>python3 projects/gemma4_swe/contamination_audit.py --out /tmp/contamination_audit.json</code></pre>
   <p>GSM8K and the instruction checks run with a 1,024-token cap that includes reasoning. The base model&rsquo;s 42.5% on GSM8K is low for a model of its size, so read that gain as answering within a budget, the same effect as on the coding suites, rather than new math skill.</p>
 
+  <h3>Fresh items</h3>
+  <p>The suites above also chose among the 14 checkpoints. To test on items that played no part in that choice, I ran the 81st to 160th runnable BigCodeBench tasks (IDs 113 to 205) and GSM8K test problems 41 to 240, once each at seed 42 and temperature 0.2. The audit finds no 13-gram overlap between these 280 items and the training rows (<code>projects/gemma4_swe/results/contamination_audit_fresh.json</code>).</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Fresh suite</th><th>Base 26B</th><th>v2 OPD</th></tr></thead>
+      <tbody>
+        <tr class="highlight"><td>BigCodeBench v0.1.4, 80 new tasks</td><td>29/80 (36.25%)</td><td>39/80 (48.75%)</td></tr>
+        <tr class="highlight"><td>GSM8K test, 200 new problems</td><td>88/200 (44.00%)</td><td>161/200 (80.50%)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The same runs repeated the other five suites on their usual items. <code>comp_3seed_fresh_base_s42.json</code> and <code>comp_3seed_fresh_v2_s42.json</code> hold every number, and this command reruns the check:</p>
+<pre><code>modal run projects/gemma4_swe/modal_app.py::eval_comp_3seed --tag fresh --model-path yuvich/gemma-4-26B-A4B-swe-halo --seeds 42 --bcb-skip 80 --gsm8k-start 40 --gsm8k-n 200</code></pre>
+
   <h3>Controlled 14-checkpoint ablation on 1&times; H200 (greedy)</h3>
   <p>All 14 checkpoints were scored on 1&times; H200 using vLLM with <code>--enable-auto-tool-choice --tool-call-parser gemma4 --reasoning-parser gemma4</code> and <code>jinja-templates/gemma4/gemma4-reasoning-effort.jinja</code>. Every task is execution-verified in isolated Python or pytest harnesses, except IFEval, which uses deterministic programmatic checkers.</p>
 
@@ -408,7 +422,7 @@
     <li>In the clean-checkout rerun, long-context repos scored 50.00% on every seed, below the base model&rsquo;s 55.55%, and live multi-file repos fell to 30.56%.</li>
     <li>Stage 3 offline DAPO (<code>stage3-v2-dapo</code>) reduced performance across all three coding suites compared with Stage 2 OPD, dropping from 54.7% to 38.8%.</li>
     <li>All training and evaluation ran on a single NVIDIA H200 GPU with LoRA on attention projections only; full-parameter fine-tuning and multi-node expert parallelism were not tested.</li>
-    <li>The same seven suites were used to choose among the 14 checkpoints, so they are not a fresh test of the final pick. The clean-checkout rerun repeats them with new samples but adds no new items.</li>
+    <li>The same seven suites were used to choose among the 14 checkpoints, so they are not a fresh test of the final pick. The fresh-item check covers BigCodeBench and GSM8K only, in one run.</li>
     <li>BigCodeBench evaluation covers the first 80 v0.1.4 Instruct tasks whose Python libraries are installed in the evaluation container, rather than all 1,140 tasks.</li>
   </ul>
 
