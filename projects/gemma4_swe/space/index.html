@@ -351,6 +351,11 @@
   </div>
   <p>Every rerun seed (59.87%, 63.89%, 63.48%) still beats every base seed, the best of which is 56.25%. One task moves the long-context repo suite by 16.7 points and the live repo suite by 8.3. The reports are <code>projects/gemma4_swe/results/comp_3seed_repro_clean_hf_s42.json</code> and <code>comp_3seed_repro_clean_hf_s100_2026.json</code>.</p>
 
+  <h3>Contamination check</h3>
+  <p><code>projects/gemma4_swe/contamination_audit.py</code> compares every word 13-gram in the 917 training rows of the published dataset (revision <code>dd1db70</code>) with every eval item. That covers prompts, repo files, hidden tests, BigCodeBench solutions and tests, and GSM8K answers. 187 of the 190 items share no 13-gram with training. The other three are BigCodeBench tasks 2, 3 and 38, and their shared 13-grams are the alphabet <code>a b c ... m</code> and the count <code>10 11 12 ... 22</code>. The report is <code>projects/gemma4_swe/results/contamination_audit.json</code>, and this command reruns it on CPU:</p>
+<pre><code>python3 projects/gemma4_swe/contamination_audit.py --out /tmp/contamination_audit.json</code></pre>
+  <p>GSM8K and the instruction checks run with a 1,024-token cap that includes reasoning. The base model&rsquo;s 42.5% on GSM8K is low for a model of its size, so read that gain as answering within a budget, the same effect as on the coding suites, rather than new math skill.</p>
+
   <h3>Controlled 14-checkpoint ablation on 1&times; H200 (greedy)</h3>
   <p>All 14 checkpoints were scored on 1&times; H200 using vLLM with <code>--enable-auto-tool-choice --tool-call-parser gemma4 --reasoning-parser gemma4</code> and <code>jinja-templates/gemma4/gemma4-reasoning-effort.jinja</code>. Every task is execution-verified in isolated Python or pytest harnesses, except IFEval, which uses deterministic programmatic checkers.</p>
 
@@ -403,6 +408,7 @@
     <li>In the clean-checkout rerun, long-context repos scored 50.00% on every seed, below the base model&rsquo;s 55.55%, and live multi-file repos fell to 30.56%.</li>
     <li>Stage 3 offline DAPO (<code>stage3-v2-dapo</code>) reduced performance across all three coding suites compared with Stage 2 OPD, dropping from 54.7% to 38.8%.</li>
     <li>All training and evaluation ran on a single NVIDIA H200 GPU with LoRA on attention projections only; full-parameter fine-tuning and multi-node expert parallelism were not tested.</li>
+    <li>The same seven suites were used to choose among the 14 checkpoints, so they are not a fresh test of the final pick. The clean-checkout rerun repeats them with new samples but adds no new items.</li>
     <li>BigCodeBench evaluation covers the first 80 v0.1.4 Instruct tasks whose Python libraries are installed in the evaluation container, rather than all 1,140 tasks.</li>
   </ul>
 

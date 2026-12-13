@@ -106,6 +106,16 @@ On Dec 13, I cloned the public fork's `work` branch and ran the same command aga
 
 Every rerun seed (59.87%, 63.89%, 63.48%) still beats every base seed, the best of which is 56.25%. One task moves the long-context repo suite by 16.7 points and the live repo suite by 8.3. The reports are `projects/gemma4_swe/results/comp_3seed_repro_clean_hf_s42.json` and `comp_3seed_repro_clean_hf_s100_2026.json`.
 
+### Contamination check
+
+`projects/gemma4_swe/contamination_audit.py` compares every word 13-gram in the 917 training rows of the published dataset (revision `dd1db70`) with every eval item. That covers prompts, repo files, hidden tests, BigCodeBench solutions and tests, and GSM8K answers. 187 of the 190 items share no 13-gram with training. The other three are BigCodeBench tasks 2, 3 and 38, and their shared 13-grams are the alphabet `a b c ... m` and the count `10 11 12 ... 22`. The report is `projects/gemma4_swe/results/contamination_audit.json`, and this command reruns it on CPU:
+
+```bash
+python3 projects/gemma4_swe/contamination_audit.py --out /tmp/contamination_audit.json
+```
+
+GSM8K and the instruction checks run with a 1,024-token cap that includes reasoning. The base model's 42.5% on GSM8K is low for a model of its size, so read that gain as answering within a budget, the same effect as on the coding suites, rather than new math skill.
+
 ## Limitations and regressions
 
 - At temperature 0.2 across 3 seeds, live multi-file coding repos (12 repos) averaged 36.11% ± 4.82% vs 38.89% ± 4.82% for Base 26B (-2.78 points), even though greedy decoding was higher (41.67% vs 33.33%).
@@ -113,6 +123,7 @@ Every rerun seed (59.87%, 63.89%, 63.48%) still beats every base seed, the best 
 - In the clean-checkout rerun, long-context repos scored 50.00% on every seed, below the base model's 55.55%, and live multi-file repos fell to 30.56%.
 - Stage 3 offline DAPO (`stage3-v2-dapo`) reduced performance across all three coding suites compared with Stage 2 OPD, dropping from 54.7% to 38.8%.
 - All training and evaluation ran on a single NVIDIA H200 GPU with LoRA on attention projections only; full-parameter fine-tuning and multi-node expert parallelism were not tested.
+- The same seven suites were used to choose among the 14 checkpoints, so they are not a fresh test of the final pick. The clean-checkout rerun repeats them with new samples but adds no new items.
 - BigCodeBench evaluation covers the first 80 v0.1.4 Instruct tasks whose Python libraries are installed in the evaluation container, rather than all 1,140 tasks.
 
 ## Pull-request review follow-up

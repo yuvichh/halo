@@ -109,6 +109,7 @@ artifacts:
   - "projects/gemma4_swe/results/comp_3seed_stage2_v6_opd.json"
   - "projects/gemma4_swe/results/comp_3seed_repro_clean_hf_s42.json"
   - "projects/gemma4_swe/results/comp_3seed_repro_clean_hf_s100_2026.json"
+  - "projects/gemma4_swe/results/contamination_audit.json"
   - "projects/gemma4_swe/results/base_26b.json"
   - "projects/gemma4_swe/results/stage2_v2_opd.json"
   - "projects/gemma4_swe/results/opencode_real_base_26b.json"
