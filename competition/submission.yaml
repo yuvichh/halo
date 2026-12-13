@@ -51,6 +51,16 @@ result:
     - {label: "3-seed evaluation wall-clock time (minutes, lower is better)", baseline: 53.77, value: 18.95}
     - {label: "Greedy 3-suite SWE/coding macro (temp 0.0, 1 run %)", baseline: 28.75, value: 54.72}
     - {label: "Greedy 7-suite overall macro (temp 0.0, 1 run %)", baseline: 51.80, value: 61.67}
+    - {label: "Clean-checkout rerun, 7-suite overall macro (3-seed mean %, base from the original run)", baseline: 51.87, value: 62.41}
+    - {label: "Clean-checkout rerun, 3-suite SWE/coding macro (3-seed mean %)", baseline: 36.48, value: 48.43}
+    - {label: "Clean-checkout rerun, hard OOD engineering probes (3-seed mean %)", baseline: 30.55, value: 72.22}
+    - {label: "Clean-checkout rerun, live multi-file coding repos (3-seed mean %)", baseline: 38.89, value: 30.56}
+    - {label: "Clean-checkout rerun, BigCodeBench v0.1.4 (3-seed mean %)", baseline: 40.00, value: 42.50}
+    - {label: "Clean-checkout rerun, 4-suite long-context tool and general macro (3-seed mean %)", baseline: 67.27, value: 76.39}
+    - {label: "Clean-checkout rerun, long-context 18K Turn-1 tool action (3-seed mean %)", baseline: 100.00, value: 100.00}
+    - {label: "Clean-checkout rerun, long-context 20K live coding repos (3-seed mean %)", baseline: 55.55, value: 50.00}
+    - {label: "Clean-checkout rerun, GSM8K test math (3-seed mean %)", baseline: 42.50, value: 85.00}
+    - {label: "Clean-checkout rerun, IFEval instruction checks (3-seed mean %)", baseline: 50.00, value: 73.33}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -139,7 +149,13 @@ notes: >-
   47.13% +/- 1.03%. Live 256K vLLM endpoint serves stage2-v2-opd-merged with streaming-safe native
   tool calling.
   A clean-checkout rerun on Dec 13 of the published Hugging Face checkpoint (byte-identical weights)
-  scored 62.41% +/- 2.21% overall and 48.43% +/- 3.57% on coding over the same seeds. Easiest rerun:
+  scored 62.41% +/- 2.21% overall and 48.43% +/- 3.57% on coding over the same seeds, with seeds at
+  59.87%, 63.89% and 63.48%. A word 13-gram audit (projects/gemma4_swe/contamination_audit.py) finds no
+  overlap between the 917 training rows and 187 of the 190 eval items; the other three are
+  BigCodeBench tasks that share only the alphabet or a run of consecutive numbers. GSM8K runs with a
+  1,024-token cap that includes reasoning. PR-review follow-up (separate, unpublished checkpoint,
+  one run): on Qodo/PR-Review-Bench (100 PRs, 580 defects), judge F1 rose from 2.4% for the base model
+  to 26.0%; the base model ran out of tokens on 95 of 100 PRs. Easiest rerun:
   modal run projects/gemma4_swe/modal_app.py::eval_comp_3seed --tag v2 --model-path
   yuvich/gemma-4-26B-A4B-swe-halo, or bash projects/gemma4_swe/reproduce_eval.sh on an H200 with Docker.
 limitations: >-

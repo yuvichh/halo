@@ -1386,12 +1386,13 @@ def run_suite_c_general(
     *,
     temperature: float = 0.0,
     seed: int | None = None,
+    gsm8k_start: int = 0,
 ) -> dict[str, Any]:
-    """Run 40 unseen GSM8K test problems + 20 verifiable instruction-following checks (reasoning_effort=None)."""
+    """Run GSM8K test problems ``gsm8k_start`` onward + 20 verifiable instruction-following checks (reasoning_effort=None)."""
     from datasets import load_dataset
 
     ds = load_dataset("openai/gsm8k", "main", split="test")
-    gsm_items = [ds[i] for i in range(min(gsm8k_n, len(ds)))]
+    gsm_idx = range(gsm8k_start, min(gsm8k_start + gsm8k_n, len(ds)))
 
     def _one_gsm(idx_row: tuple[int, dict[str, Any]]) -> dict[str, Any]:
         idx, row = idx_row
@@ -1423,7 +1424,7 @@ def run_suite_c_general(
 
     gsm_res: list[dict[str, Any]] = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
-        for r in ex.map(_one_gsm, enumerate(gsm_items)):
+        for r in ex.map(_one_gsm, ((i, ds[i]) for i in gsm_idx)):
             gsm_res.append(r)
     gsm_passed = sum(1 for r in gsm_res if r["passed"])
 
@@ -1477,6 +1478,7 @@ def run_opencode_real_eval(
     *,
     temperature: float = 0.0,
     seed: int | None = None,
+    gsm8k_start: int = 0,
 ) -> dict[str, Any]:
     t0 = time.time()
     print(
@@ -1485,7 +1487,7 @@ def run_opencode_real_eval(
     )
     suite_a = run_suite_a_opencode_action(base_url, model, seed=seed)
     suite_b = run_suite_b_longctx_repos(base_url, model, temperature=temperature, seed=seed)
-    suite_c = run_suite_c_general(base_url, model, gsm8k_n=gsm8k_n, temperature=temperature, seed=seed)
+    suite_c = run_suite_c_general(base_url, model, gsm8k_n=gsm8k_n, temperature=temperature, seed=seed, gsm8k_start=gsm8k_start)
 
     macro = round((suite_a["score"] + suite_b["score"] + suite_c["general_avg"]) / 3.0, 4)
     report = {

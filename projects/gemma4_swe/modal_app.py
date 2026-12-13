@@ -1146,6 +1146,8 @@ def eval_comp_3seed(
     temperature: float = 0.2,
     bcb_tasks: int = 80,
     gsm8k_n: int = 40,
+    bcb_skip: int = 0,
+    gsm8k_start: int = 0,
 ) -> dict:
     """Run the exact reproducible 3-seed competition eval command on 1x H200."""
     _ensure_dirs()
@@ -1166,6 +1168,10 @@ def eval_comp_3seed(
             str(bcb_tasks),
             "--gsm8k-n",
             str(gsm8k_n),
+            "--bcb-skip",
+            str(bcb_skip),
+            "--gsm8k-start",
+            str(gsm8k_start),
             "--out",
             out_json,
         ]

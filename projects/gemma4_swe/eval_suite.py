@@ -663,16 +663,19 @@ def eval_bigcodebench(
     *,
     temperature: float = 0.0,
     seed: int | None = None,
+    skip: int = 0,
 ) -> dict[str, Any]:
+    """Score the first ``max_tasks`` runnable tasks after the first ``skip`` runnable ones."""
     ds = load_dataset("bigcode/bigcodebench", split="v0.1.4")
+    runnable = (dict(row) for row in ds if _libs_installed(row.get("libs")))
     selected: list[dict[str, Any]] = []
-    for row in ds:
+    for i, row in enumerate(runnable):
         if len(selected) >= max_tasks:
             break
-        if _libs_installed(row.get("libs")):
-            selected.append(dict(row))
+        if i >= skip:
+            selected.append(row)
 
-    print(f"[eval] BigCodeBench v0.1.4 selected {len(selected)} tasks (all required libs installed)", flush=True)
+    print(f"[eval] BigCodeBench v0.1.4 selected {len(selected)} tasks after skipping {skip} (all required libs installed)", flush=True)
 
     sys_msg = (
         "You are an expert Python software engineer. Write a self-contained, bug-free Python "
@@ -1043,6 +1046,7 @@ def run_full_eval(
     *,
     temperature: float = 0.0,
     seed: int | None = None,
+    bcb_skip: int = 0,
 ) -> dict[str, Any]:
     t0 = time.time()
     print(
@@ -1071,7 +1075,7 @@ def run_full_eval(
         flush=True,
     )
 
-    bcb = eval_bigcodebench(base_url, model, max_tasks=bcb_tasks, temperature=temperature, seed=seed)
+    bcb = eval_bigcodebench(base_url, model, max_tasks=bcb_tasks, temperature=temperature, seed=seed, skip=bcb_skip)
     print(
         f"[eval_suite]   3/3 BigCodeBench v0.1.4: {bcb['passed']}/{bcb['total']} ({bcb['pass_rate']*100:.1f}%)",
         flush=True,

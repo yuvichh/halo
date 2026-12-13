@@ -439,7 +439,7 @@ modal run projects/gemma4_swe/modal_app.py::eval_comp_3seed --tag v2 --model-pat
 modal run projects/gemma4_swe/modal_app.py::eval_comp_3seed --tag base --model-path google/gemma-4-26B-A4B-it</code></pre>
 
   <h3>Evaluate on your own H200</h3>
-  <p><code>projects/gemma4_swe/reproduce_eval.sh</code> runs the same evaluation with Docker in <code>public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0</code>, after installing the same pinned libraries. Set <code>HF_CACHE</code> to a host directory with about 60 GB free.</p>
+  <p><code>projects/gemma4_swe/reproduce_eval.sh</code> runs the same evaluation with Docker in <code>public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0</code>, after installing the same pinned libraries. Set <code>HF_CACHE</code> to a host directory with about 60 GB free. The report goes to <code>~/halo-eval</code>, outside the checkout, or to <code>OUT_DIR</code>.</p>
 <pre><code>bash projects/gemma4_swe/reproduce_eval.sh
 bash projects/gemma4_swe/reproduce_eval.sh google/gemma-4-26B-A4B-it</code></pre>
   <p>In a container that already has the libraries, the underlying command is:</p>

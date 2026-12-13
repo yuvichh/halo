@@ -68,6 +68,8 @@ def main() -> None:
     ap.add_argument("--temperature", type=float, default=0.2, help="Sampling temperature across seeds (default: 0.2)")
     ap.add_argument("--bcb-tasks", type=int, default=80, help="Number of BigCodeBench v0.1.4 tasks (default: 80)")
     ap.add_argument("--gsm8k-n", type=int, default=40, help="Number of GSM8K test problems (default: 40)")
+    ap.add_argument("--bcb-skip", type=int, default=0, help="Skip this many runnable BigCodeBench tasks first (default: 0)")
+    ap.add_argument("--gsm8k-start", type=int, default=0, help="Index of the first GSM8K test problem (default: 0)")
     ap.add_argument("--max-model-len", type=int, default=32768, help="vLLM max_model_len (default: 32768)")
     ap.add_argument("--gpu-memory-utilization", type=float, default=0.90)
     ap.add_argument("--port", type=int, default=8000)
@@ -141,6 +143,7 @@ def main() -> None:
                 bcb_tasks=args.bcb_tasks,
                 temperature=args.temperature,
                 seed=seed,
+                bcb_skip=args.bcb_skip,
             )
 
             entry: dict[str, Any] = {
@@ -167,6 +170,7 @@ def main() -> None:
                     gsm8k_n=args.gsm8k_n,
                     temperature=args.temperature,
                     seed=seed,
+                    gsm8k_start=args.gsm8k_start,
                 )
                 suite_a = oc_rep["opencode_longctx_action"]
                 suite_b = oc_rep["longctx_live_repos"]
@@ -231,6 +235,8 @@ def main() -> None:
         "repeats": len(seeds),
         "temperature": args.temperature,
         "max_model_len": args.max_model_len,
+        "bcb_skip": args.bcb_skip,
+        "gsm8k_start": args.gsm8k_start,
         "chat_template": args.chat_template,
         "elapsed_total_s": round(time.time() - t_start, 1),
         "summary": summary,

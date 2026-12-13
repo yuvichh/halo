@@ -34,9 +34,9 @@ The grouped score rose from 51.87% to 65.32% across seeds 42, 100 and 2026 on on
 | Greedy 3-suite SWE/coding macro (temperature 0.0, 1 run) | 28.75% | 54.72% |
 | Greedy 7-suite overall macro (temperature 0.0, 1 run) | 51.80% | 61.67% |
 
-A clean-checkout rerun on Dec 13 scored the published Hugging Face checkpoint at 62.41% ± 2.21% overall and 48.43% ± 3.57% on coding over the same three seeds. Its weights are byte-identical to the checkpoint above. Most of the 2.9-point overall gap is the 6-task long-context repo suite, at 3 of 6 on every rerun seed. Every rerun seed (59.87%, 63.89%, 63.48%) still beats every base seed. The writeup has the full table, and the reports are `projects/gemma4_swe/results/comp_3seed_repro_clean_hf_*.json`.
+A clean-checkout rerun on Dec 13 scored the published Hugging Face checkpoint at 62.41% ± 2.21% overall and 48.43% ± 3.57% on coding over the same three seeds. Its weights are byte-identical to the checkpoint above. Most of the overall gap is the 6-task long-context repo suite, at 3 of 6 on every rerun seed. Every rerun seed (59.87%, 63.89%, 63.48%) still beats every base seed. The writeup has the full table, and the reports are `projects/gemma4_swe/results/comp_3seed_repro_clean_hf_*.json`.
 
-A word 13-gram audit (`projects/gemma4_swe/contamination_audit.py`, report in `results/contamination_audit.json`) finds no overlap between the 917 training rows and 187 of the 190 eval items. The other three are BigCodeBench tasks that share only the alphabet or a count from 10 to 22. GSM8K runs with a 1,024-token cap that includes reasoning, so its gain mostly reflects answering within a budget, not new math skill.
+A word 13-gram audit (`projects/gemma4_swe/contamination_audit.py`, report in `results/contamination_audit.json`) finds no overlap between the 917 training rows and 187 of the 190 eval items. The other three are BigCodeBench tasks that share only the alphabet or a run of consecutive numbers. GSM8K runs with a 1,024-token cap that includes reasoning, so its gain mostly reflects answering within a budget, not new math skill.
 
 ## PR-review follow-up (not the judged model)
 
@@ -63,7 +63,7 @@ bash projects/gemma4_swe/reproduce_eval.sh
 bash projects/gemma4_swe/reproduce_eval.sh google/gemma-4-26B-A4B-it
 ```
 
-Both run `python3 projects/gemma4_swe/run_competition_eval.py --model <model> --seeds 42,100,2026 --temperature 0.2 --out <json>`. Expect the fine-tuned model between about 62% and 65% overall and the base model near 52%. To retrain, run `bash projects/gemma4_swe/train_v2.sh` in `hopper-1.3.0` with fresh scratch mounted at `/mnt/halo`.
+Both run `python3 projects/gemma4_swe/run_competition_eval.py --model <model> --seeds 42,100,2026 --temperature 0.2 --out <json>`. Expect scores within the seed spread above. To retrain, run `bash projects/gemma4_swe/train_v2.sh` in `hopper-1.3.0` with fresh scratch mounted at `/mnt/halo`.
 
 ## What it builds on
 
