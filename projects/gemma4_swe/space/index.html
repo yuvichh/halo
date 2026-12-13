@@ -216,11 +216,12 @@
   <h1>Thought-calibrated SFT and Reverse-KL self-distillation for Gemma-4-26B-A4B software engineering</h1>
 
   <div class="meta-links">
-    <a class="pill" href="https://huggingface.co/YuvrajBiswal/gemma-4-26B-A4B-swe-halo" target="_blank" rel="noopener">
-      <span class="dim">Model</span> YuvrajBiswal/gemma-4-26B-A4B-swe-halo
+    <a class="pill" href="https://github.com/yuvichh/halo/tree/work/projects/gemma4_swe" target="_blank" rel="noopener">Code and results</a>
+    <a class="pill" href="https://huggingface.co/yuvich/gemma-4-26B-A4B-swe-halo" target="_blank" rel="noopener">
+      <span class="dim">Model</span> yuvich/gemma-4-26B-A4B-swe-halo
     </a>
-    <a class="pill" href="https://huggingface.co/datasets/YuvrajBiswal/gemma4-swe-halo-data-v2" target="_blank" rel="noopener">
-      <span class="dim">Dataset</span> YuvrajBiswal/gemma4-swe-halo-data-v2
+    <a class="pill" href="https://huggingface.co/datasets/yuvich/gemma4-swe-halo-data-v2" target="_blank" rel="noopener">
+      <span class="dim">Dataset</span> yuvich/gemma4-swe-halo-data-v2
     </a>
     <a class="pill" href="https://yuvraj-cyborg--gemma4-26b-swe-halo-serve-opencode.modal.run/v1/models" target="_blank" rel="noopener">
       <span class="dim">Live Modal 256K vLLM API</span> /v1/models
@@ -238,7 +239,7 @@
     </div>
     <div class="stat">
       <div class="stat-val">0 / 92</div>
-      <div class="stat-lbl">Greedy coding truncations (vs 37 / 92 base)</div>
+      <div class="stat-lbl">Greedy probes cut short or missing code (vs 37 / 92 base)</div>
     </div>
     <div class="stat">
       <div class="stat-val pos">85.0% / 71.7%</div>
@@ -248,13 +249,13 @@
 
   <figure>
     <img src="three_seed_results.png" alt="Three-seed competition evaluation results comparing Halo v2 OPD against Base Gemma-4-26B-A4B-it">
-    <figcaption>Three-seed evaluation (seeds 42, 100, 2026 at temperature 0.2, 190 tasks per seed, 570 runs per model) on 1&times; NVIDIA H200.</figcaption>
+    <figcaption>One NVIDIA H200, 190 tasks per seed, seeds 42, 100 and 2026. First-turn actions use temperature 0.7 and all other tasks use 0.2.</figcaption>
   </figure>
 
   <h2>What I built and why</h2>
   <p>Base <code>google/gemma-4-26B-A4B-it</code> writes long reasoning traces that exhaust token budgets before emitting code. Under greedy decoding at <code>reasoning_effort="medium"</code>, it truncates 9 of 12 hard out-of-distribution engineering probes at 8,192 tokens and emits empty code on 28 of 80 BigCodeBench v0.1.4 tasks at 6,144 tokens. Its three-suite software engineering macro pass rate is 28.75%, and its seven-suite average is 51.8%.</p>
   <p>I post-trained <code>google/gemma-4-26B-A4B-it</code> with Halo into a concise software engineering and agentic tool-use model on a single NVIDIA H200 GPU. Stage 1 runs attention-only LoRA supervised fine-tuning (<code>r=64, alpha=128</code>) on 657 thought-calibrated examples. Stage 2 runs Halo's privileged Reverse-KL self-distillation (<code>scripts/training/distillation/self_distill.py</code>) on 260 strictly disjoint examples with gold patches injected only into the teacher context.</p>
-  <p>The Stage 2 checkpoint (<code>stage2-v2-opd</code>, published as <a href="https://huggingface.co/YuvrajBiswal/gemma-4-26B-A4B-swe-halo" target="_blank" rel="noopener"><code>YuvrajBiswal/gemma-4-26B-A4B-swe-halo</code></a>) eliminates truncation on both coding benchmarks: 0 of 12 OOD probes and 0 of 80 BigCodeBench tasks truncate. It raises the three-suite software engineering macro pass rate from 28.75% to 54.72% under greedy decoding on 1&times; H200, a gain of 26.0 percentage points. Across all seven execution-verified suites (190 tasks total), the greedy average climbs from 51.8% to 61.7%, and across three seeds at temperature 0.2 it rises from 51.87% &plusmn; 4.10% to 65.32% &plusmn; 2.54% (+13.45 points) while running 2.84&times; faster.</p>
+  <p>Under greedy decoding, the Stage 2 checkpoint finished all 12 engineering probes within budget and returned code for all 80 BigCodeBench tasks. The three-suite coding score rose from 28.75% to 54.72%. Across three seeds, the coding score rose from 36.48% to 47.13%, although live repo fixes fell from 38.89% to 36.11%.</p>
   <p>A second 24K-context, 100% on-policy checkpoint (<code>stage2-v6-opd</code>) trained with zero missing-reasoning turns reaches 87.5% on GSM8K under greedy decoding, though <code>stage2-v2-opd</code> outperforms it across three seeds (65.32% vs 52.94%, including 72.22% vs 16.67% on 20K long-context repos) and serves live at 256K context on Modal for interactive coding agents.</p>
 
   <figure>
@@ -263,11 +264,11 @@
   </figure>
 
   <h2>Method</h2>
-  <p>Every training run kept the 128 MoE experts and router frozen. LoRA (<code>r=64, alpha=128, dropout=0.0</code>) targeted <code>q_proj</code>, <code>k_proj</code>, <code>v_proj</code> and <code>o_proj</code> with <code>moe_balancing: none</code>, <code>attn_implementation: sdpa</code>, <code>bf16: true</code> and <code>train_on_completions_only: true</code>. All runs used <code>jinja-templates/gemma4/gemma4-reasoning-effort.jinja</code>. Keeping the experts untouched prevented routing collapse and avoided forgetting on math and instruction following.</p>
+  <p>Both v2 stages kept the 128 MoE experts and router frozen. LoRA (<code>r=64, alpha=128, dropout=0.0</code>) targeted <code>q_proj</code>, <code>k_proj</code>, <code>v_proj</code> and <code>o_proj</code> with <code>moe_balancing: none</code>, <code>attn_implementation: sdpa</code>, <code>bf16: true</code> and <code>train_on_completions_only: true</code>. Both stages used <code>jinja-templates/gemma4/gemma4-reasoning-effort.jinja</code>.</p>
 
   <h3>Thought-budget calibration</h3>
   <p>In v1, mixing 562 <code>open-r1/codeforces-cots</code> DeepSeek-R1 trajectories with a median thought length of 12,961 characters caused Gemma-4 to overthink on every prompt. All 12 OOD probes truncated with empty answers and 77 of 80 BigCodeBench tasks emitted no code. The three-suite macro fell from 28.75% to 4.0%.</p>
-  <p>In v2 (<code>projects/gemma4_swe/data_pipeline_v2.py</code>, published as <a href="https://huggingface.co/datasets/YuvrajBiswal/gemma4-swe-halo-data-v2" target="_blank" rel="noopener"><code>YuvrajBiswal/gemma4-swe-halo-data-v2</code></a>), I removed all DeepSeek-R1 traces and built a 657-row SFT split plus a strictly disjoint 260-row OPD split aligned to <code>reasoning_effort="medium"</code>:</p>
+  <p>I removed the DeepSeek-R1 traces in <code>projects/gemma4_swe/data_pipeline_v2.py</code>. The source counts below include both train and test rows. I set aside 34 of 691 SFT rows and 20 of 280 OPD rows, leaving 657 and 260 input rows respectively.</p>
   <ul>
     <li>295 SFT and 75 OPD concise multi-harness tool trajectories from <code>nvidia/Open-SWE-Traces</code> v2.0, filtered to <code>resolved == 1</code> Python repos, capped at 1,800 characters per thought turn and normalized to native Gemma-4 tool calls.</li>
     <li>372 SFT and 205 OPD on-policy execution-verified coding completions harvested from <code>google/gemma-4-26B-A4B-it</code> at <code>reasoning_effort="low"</code> over <code>KodCode/KodCode-V1</code> and <code>PrimeIntellect/verifiable-coding-problems</code>, filtered by sandbox unit tests at an 82.7% SFT and 82.0% OPD pass rate, then distilled into <code>reasoning_effort="medium"</code>.</li>
@@ -375,28 +376,46 @@
     <li>BigCodeBench evaluation covers the first 80 v0.1.4 Instruct tasks whose Python libraries are installed in the evaluation container, rather than all 1,140 tasks.</li>
   </ul>
 
+  <h2>Pull-request review follow-up</h2>
+  <p>After the v2 submission, I pointed the same recipe at code review: read a pull request and list its defects as JSON, the job of a review bot. This is a separate checkpoint (<code>stage1-v7b-sft</code>), measured in one run and not published. It is not the submitted model.</p>
+  <p>The base model failed here for the same reason it failed on coding. On 95 of 100 PRs, it ran out of tokens before giving an answer.</p>
+  <p>The SFT data holds 514 multi-file PRs with 4 to 8 defects each. Real bug fixes from <code>nebius/SWE-rebench-V2-PRs</code> are reversed back into bugs, and repository-rule violations are added. Base Gemma 4 wrote each review with the answer key in its prompt, and a review was kept only if it reached F1 0.70 and recall 0.65 against the injected defects, caught half the rule violations and did not quote the key. Repositories in the benchmark were filtered out. With 260 resolved <code>SWE-bench/SWE-smith-trajectories</code> and 313 v2 rows, the set has 1,044 training rows.</p>
+  <p>I measured on <code>Qodo/PR-Review-Bench</code>: 100 merged PRs with 580 labelled defects across 8 repositories and 7 languages. A deterministic matcher and <code>Qwen/Qwen2.5-32B-Instruct</code> as judge each graded the findings.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Model</th><th>F1, matcher</th><th>F1, judge</th><th>Judge precision / recall</th><th>No answer</th></tr></thead>
+      <tbody>
+        <tr><td>Base <code>gemma-4-26B-A4B-it</code></td><td>2.7%</td><td>2.4%</td><td>87.5% / 1.2%</td><td>95%</td></tr>
+        <tr><td>v2 OPD (submitted)</td><td>10.2%</td><td>9.2%</td><td>60.4% / 5.0%</td><td>69%</td></tr>
+        <tr class="highlight"><td>PR-review SFT</td><td>29.2%</td><td>26.0%</td><td>56.3% / 16.9%</td><td>4%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Offline DAPO on top of the PR-review SFT left the judge F1 at 26.1% and solved one fewer fresh coding repo (5 of 10 against 6), so I stopped there. Recall is the weak point, at about one labelled defect found in six. The reports are <code>projects/gemma4_swe/results/pr_review_*.json</code>. The code is <code>data_pipeline_v7b.py</code>, <code>eval_frontier_v7.py</code> and the <code>*_v7b_*</code> configs.</p>
+
   <h2>How to reproduce</h2>
-  <p>Run the single-command three-seed evaluator on any public Halo image with 1&times; H200:</p>
+  <p>Run each command from the <code>work</code> checkout on one H200. Evaluation used <code>public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0</code> with the libraries listed under <code>vllm_image</code> in <code>projects/gemma4_swe/modal_app.py</code>. These determine which BigCodeBench tasks run. The task IDs are in <code>projects/gemma4_swe/results/base_26b.json</code> under <code>bigcodebench.items</code>.</p>
+  <p>The overall score averages the coding and tool/general groups equally. The tool/general group averages first-turn actions, long-context repos and the mean of GSM8K and instruction checks.</p>
 <pre><code>python3 projects/gemma4_swe/run_competition_eval.py \
   --model google/gemma-4-26B-A4B-it \
   --seeds 42,100,2026 \
   --temperature 0.2 \
-  --out results_base_26b.json
+  --out /tmp/gemma4_base_eval.json
 
 python3 projects/gemma4_swe/run_competition_eval.py \
-  --model YuvrajBiswal/gemma-4-26B-A4B-swe-halo \
+  --model yuvich/gemma-4-26B-A4B-swe-halo \
   --seeds 42,100,2026 \
   --temperature 0.2 \
-  --out results_stage2_v2_opd.json</code></pre>
+  --out /tmp/gemma4_v2_eval.json</code></pre>
 
-  <p>Training commands on 1&times; H200:</p>
-<pre><code>python3 scripts/training/sft.py projects/gemma4_swe/configs/stage1_v2_sft_gemma4_26b_a4b.yaml
-python3 scripts/training/distillation/self_distill.py projects/gemma4_swe/configs/stage2_v2_opd_gemma4_26b_a4b.yaml</code></pre>
+  <p>For training, use <code>public.ecr.aws/whitecircle/halo:hopper-1.3.0</code> with fresh scratch mounted at <code>/mnt/halo</code>. The script downloads the public training files, trains each adapter and merges it into its parent in bfloat16.</p>
+<pre><code>bash projects/gemma4_swe/train_v2.sh</code></pre>
 
   <h2>Platforms used</h2>
   <ul>
     <li><strong>Modal:</strong> Ran every GPU and CPU workload in <code>projects/gemma4_swe/modal_app.py</code>. This included six dataset-building and on-policy harvesting runs, 14 Halo SFT, Reverse-KL OPD and DAPO training and adapter-merge jobs on 1&times; NVIDIA H200 GPUs (about 15 minutes per SFT run and 4 minutes per OPD run), 22 single-seed and three-seed vLLM evaluations across seven suites on 1&times; H200, and the live scale-to-zero 256K-context vLLM endpoint. A shared Modal Volume (<code>veridoc-halo-runs</code>) stored datasets, merged checkpoints and evaluation JSONs across ephemeral H200 containers.</li>
-    <li><strong>Hugging Face:</strong> Hosted <code>google/gemma-4-26B-A4B-it</code>, the public source datasets, the published checkpoint (<a href="https://huggingface.co/YuvrajBiswal/gemma-4-26B-A4B-swe-halo" target="_blank" rel="noopener"><code>YuvrajBiswal/gemma-4-26B-A4B-swe-halo</code></a>), the training dataset (<a href="https://huggingface.co/datasets/YuvrajBiswal/gemma4-swe-halo-data-v2" target="_blank" rel="noopener"><code>YuvrajBiswal/gemma4-swe-halo-data-v2</code></a>), and this static writeup Space.</li>
+    <li><strong>Modal, PR-review follow-up:</strong> Data synthesis, five training runs, evaluations and <code>Qwen/Qwen2.5-32B-Instruct</code> judging, each on 1&times; H200.</li>
+    <li><strong>Hugging Face:</strong> Hosted the base model, source datasets, published checkpoint, training data, <a href="https://huggingface.co/datasets/yuvich/gemma4-swe-halo-trajectories">agent trajectories</a> and this static writeup.</li>
   </ul>
 
   <h2>Third-party materials</h2>
@@ -404,6 +423,7 @@ python3 scripts/training/distillation/self_distill.py projects/gemma4_swe/config
     <li>Base model: <code>google/gemma-4-26B-A4B-it</code> under the Gemma Terms of Use.</li>
     <li>Training framework and chat template: White Circle Halo (<code>scripts/training/sft.py</code>, <code>scripts/training/distillation/self_distill.py</code>, <code>jinja-templates/gemma4/gemma4-reasoning-effort.jinja</code>).</li>
     <li>Source datasets: <code>nvidia/Open-SWE-Traces</code> v2.0, <code>KodCode/KodCode-V1</code>, <code>PrimeIntellect/verifiable-coding-problems</code>, <code>open-r1/codeforces-cots</code> in the v1 ablation only, <code>bigcode/bigcodebench</code> v0.1.4 and <code>openai/gsm8k</code>.</li>
+    <li>PR-review follow-up: <code>nebius/SWE-rebench-V2-PRs</code>, <code>SWE-bench/SWE-smith-trajectories</code>, <code>Qodo/PR-Review-Bench</code> for evaluation and <code>Qwen/Qwen2.5-32B-Instruct</code> as judge.</li>
     <li>Inference server: vLLM with native Gemma-4 tool-call and reasoning parsers.</li>
   </ul>
 

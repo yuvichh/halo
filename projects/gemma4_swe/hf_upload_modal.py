@@ -17,9 +17,9 @@ import modal
 APP_NAME = "gemma4-26b-swe-hf-upload"
 VOLUME_NAME = "veridoc-halo-runs"
 
-MODEL_REPO_ID = "YuvrajBiswal/gemma-4-26B-A4B-swe-halo"
-DATASET_REPO_ID = "YuvrajBiswal/gemma4-swe-halo-data-v2"
-SPACE_REPO_ID = "YuvrajBiswal/gemma4-26b-swe-halo-writeup"
+MODEL_REPO_ID = "yuvich/gemma-4-26B-A4B-swe-halo"
+DATASET_REPO_ID = "yuvich/gemma4-swe-halo-data-v2"
+SPACE_REPO_ID = "yuvich/gemma4-26b-swe-halo-writeup"
 SPACE_URL = f"https://huggingface.co/spaces/{SPACE_REPO_ID}"
 MODAL_ENDPOINT = "https://yuvraj-cyborg--gemma4-26b-swe-halo-serve-opencode.modal.run/v1"
 
@@ -80,7 +80,7 @@ datasets:
 
 # Gemma-4-26B-A4B-SWE (Halo v2 OPD)
 
-Post-trained `google/gemma-4-26B-A4B-it` (26B MoE, 4B active parameters, 256K context) using **White Circle Halo** on a single NVIDIA H200 GPU into a concise, execution-verified software engineering and native tool-calling model.
+I post-trained `google/gemma-4-26B-A4B-it` for the White Circle Halo Competition with [Halo](https://github.com/whitecircle/halo) on one NVIDIA H200. The model targets software engineering and native tool calling.
 
 - **Writeup & Figures:** {SPACE_URL}
 - **Training Dataset:** [{DATASET_REPO_ID}](https://huggingface.co/datasets/{DATASET_REPO_ID})
@@ -97,7 +97,7 @@ Merged into standalone BF16 weights (`stage2-v2-opd-merged`).
 
 ## Verified 3-Seed Results (`seeds = 42, 100, 2026`, `temperature = 0.2`, 1× H200)
 
-190 execution-verified tasks per seed (570 runs per model) using vLLM with `--enable-auto-tool-choice --tool-call-parser gemma4 --reasoning-parser gemma4`:
+Each seed covers 190 tasks on vLLM, with temperature 0.7 for first-turn actions. Coding and tool/general each contribute half the score. The latter averages first-turn actions, long-context repos and the mean of GSM8K and instruction checks.
 
 | Suite (tasks per seed) | Base 26B (mean ± std) | **Halo v2 OPD (mean ± std)** | Delta |
 |---|---:|---:|---:|
@@ -164,21 +164,21 @@ configs:
 
 # Gemma-4-26B-A4B SWE Halo Dataset (`data_v2`)
 
-Thought-calibrated, execution-verified post-training dataset built with `projects/gemma4_swe/data_pipeline_v2.py` to train [`{MODEL_REPO_ID}`](https://huggingface.co/{MODEL_REPO_ID}) using **White Circle Halo**.
+I built this dataset for the White Circle Halo Competition with `projects/gemma4_swe/data_pipeline_v2.py` to train [`{MODEL_REPO_ID}`](https://huggingface.co/{MODEL_REPO_ID}) with [Halo](https://github.com/whitecircle/halo).
 
 - **Model Checkpoint:** [{MODEL_REPO_ID}](https://huggingface.co/{MODEL_REPO_ID})
 - **Writeup & Figures:** {SPACE_URL}
 
 ## Splits
 
-Two strictly disjoint configs aligned to `reasoning_effort="medium"`:
+The source counts below include both train and test rows. Training uses only the two `train.parquet` files with `reasoning_effort="medium"`.
 
-- **`sft`** (`sft/train.parquet`, 657 train rows + `sft/test.parquet`): Stage 1 attention-only LoRA SFT.
+- **`sft`** (657 train and 34 test rows): Stage 1 attention-only LoRA SFT.
   - 295 concise multi-harness tool trajectories from `nvidia/Open-SWE-Traces` v2.0 (`resolved == 1` Python repos, capped at 1,800 chars/thought, normalized to native Gemma-4 tool calls).
   - 372 on-policy execution-verified coding completions harvested from `google/gemma-4-26B-A4B-it` (`reasoning_effort="low"`) over `KodCode/KodCode-V1` and `PrimeIntellect/verifiable-coding-problems`, filtered by sandbox unit tests, then distilled into `reasoning_effort="medium"`.
   - 24 concise epistemic honesty and mathematical impossibility refusal examples (disjoint from all evaluation probes).
   - Median thought length: **197 characters** (max 2,081 characters).
-- **`opd`** (`opd/train.parquet`, 260 train rows + `opd/test.parquet`): Stage 2 Halo privileged Reverse-KL self-distillation (SDPG), strictly disjoint from `sft`.
+- **`opd`** (260 train and 20 test rows): Stage 2 Halo privileged reverse-KL self-distillation.
   - 75 `nvidia/Open-SWE-Traces` trajectories + 205 on-policy execution-verified coding problems with privileged teacher hints.
 
 ## Upstream Sources

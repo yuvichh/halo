@@ -15,13 +15,13 @@ A second 24K-context, 100% on-policy checkpoint (`stage2-v6-opd`) trained with z
 
 ## Method
 
-Every training run kept the 128 MoE experts and router frozen. LoRA (`r=64, alpha=128, dropout=0.0`) targeted `q_proj`, `k_proj`, `v_proj` and `o_proj` with `moe_balancing: none`, `attn_implementation: sdpa`, `bf16: true` and `train_on_completions_only: true`. All runs used `jinja-templates/gemma4/gemma4-reasoning-effort.jinja`. Keeping the experts untouched prevented routing collapse and avoided forgetting on math and instruction following.
+The v2 runs kept the 128 MoE experts and router frozen. LoRA (`r=64, alpha=128, dropout=0.0`) targeted `q_proj`, `k_proj`, `v_proj` and `o_proj` with `moe_balancing: none`, `attn_implementation: sdpa`, `bf16: true` and `train_on_completions_only: true`. Both stages used `jinja-templates/gemma4/gemma4-reasoning-effort.jinja`.
 
 ### Thought-budget calibration
 
 In v1, mixing 562 `open-r1/codeforces-cots` DeepSeek-R1 trajectories with a median thought length of 12,961 characters caused Gemma-4 to overthink on every prompt. All 12 OOD probes truncated with empty answers and 77 of 80 BigCodeBench tasks emitted no code. The three-suite macro fell from 28.75% to 4.0%.
 
-In v2 (`projects/gemma4_swe/data_pipeline_v2.py`), I removed all DeepSeek-R1 traces and built a 657-row SFT split plus a strictly disjoint 260-row OPD split aligned to `reasoning_effort="medium"`:
+In v2 (`projects/gemma4_swe/data_pipeline_v2.py`), I removed the DeepSeek-R1 traces. The source counts below include train and test rows. I set aside 34 of 691 SFT rows and 20 of 280 OPD rows, leaving 657 and 260 input rows respectively.
 
 - 295 SFT and 75 OPD concise multi-harness tool trajectories from `nvidia/Open-SWE-Traces` v2.0, filtered to `resolved == 1` Python repos, capped at 1,800 characters per thought turn and normalized to native Gemma-4 tool calls.
 - 372 SFT and 205 OPD on-policy execution-verified coding completions harvested from `google/gemma-4-26B-A4B-it` at `reasoning_effort="low"` over `KodCode/KodCode-V1` and `PrimeIntellect/verifiable-coding-problems`, filtered by sandbox unit tests at an 82.7% SFT and 82.0% OPD pass rate, then distilled into `reasoning_effort="medium"`.
@@ -95,43 +95,64 @@ Running `projects/gemma4_swe/run_competition_eval.py` across seeds 42, 100 and 2
 - All training and evaluation ran on a single NVIDIA H200 GPU with LoRA on attention projections only; full-parameter fine-tuning and multi-node expert parallelism were not tested.
 - BigCodeBench evaluation covers the first 80 v0.1.4 Instruct tasks whose Python libraries are installed in the evaluation container, rather than all 1,140 tasks.
 
+## Pull-request review follow-up
+
+After the v2 submission, I pointed the same recipe at code review: read a pull request and list its defects as JSON, the job of a review bot. This is a separate checkpoint (`stage1-v7b-sft`), measured in one run and not published. It is not the submitted model.
+
+The base model failed here for the same reason it failed on coding. On 95 of 100 PRs, it ran out of tokens before giving an answer.
+
+The SFT data holds 514 multi-file PRs with 4 to 8 defects each. Real bug fixes from `nebius/SWE-rebench-V2-PRs` are reversed back into bugs, and repository-rule violations are added. Base Gemma 4 wrote each review with the answer key in its prompt, and a review was kept only if it reached F1 0.70 and recall 0.65 against the injected defects, caught half the rule violations and did not quote the key. Repositories in the benchmark were filtered out. With 260 resolved `SWE-bench/SWE-smith-trajectories` and 313 v2 rows, the set has 1,044 training rows.
+
+I measured on `Qodo/PR-Review-Bench`: 100 merged PRs with 580 labelled defects across 8 repositories and 7 languages. A deterministic matcher and `Qwen/Qwen2.5-32B-Instruct` as judge each graded the findings.
+
+| Model | F1, matcher | F1, judge | Judge precision / recall | No answer |
+|---|---:|---:|---:|---:|
+| Base `gemma-4-26B-A4B-it` | 2.7% | 2.4% | 87.5% / 1.2% | 95% |
+| v2 OPD (submitted) | 10.2% | 9.2% | 60.4% / 5.0% | 69% |
+| PR-review SFT | 29.2% | 26.0% | 56.3% / 16.9% | 4% |
+
+Offline DAPO on top of the PR-review SFT left the judge F1 at 26.1% and solved one fewer fresh coding repo (5 of 10 against 6), so I stopped there. Recall is the weak point, at about one labelled defect found in six. The reports are `projects/gemma4_swe/results/pr_review_*.json`. The code is `data_pipeline_v7b.py`, `eval_frontier_v7.py` and the `*_v7b_*` configs.
+
 ## How to reproduce
 
-Run the single-command three-seed evaluator on any public Halo image with 1x H200:
+Run each evaluation from the `work` checkout on one H200. I used `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0` with the libraries listed under `vllm_image` in `projects/gemma4_swe/modal_app.py`. These libraries determine which BigCodeBench tasks run. The task IDs are in `projects/gemma4_swe/results/base_26b.json` under `bigcodebench.items`.
+
+The overall score averages the coding and tool/general groups equally. The tool/general group averages first-turn actions, long-context repos and the mean of GSM8K and instruction checks. First-turn actions use temperature 0.7 regardless of `--temperature`.
 
 ```bash
 python3 projects/gemma4_swe/run_competition_eval.py \
   --model google/gemma-4-26B-A4B-it \
   --seeds 42,100,2026 \
   --temperature 0.2 \
-  --out results_base_26b.json
+  --out /tmp/gemma4_base_eval.json
 ```
 
 Evaluate the published checkpoint under identical settings:
 
 ```bash
 python3 projects/gemma4_swe/run_competition_eval.py \
-  --model YuvrajBiswal/gemma-4-26B-A4B-swe-halo \
+  --model yuvich/gemma-4-26B-A4B-swe-halo \
   --seeds 42,100,2026 \
   --temperature 0.2 \
-  --out results_stage2_v2_opd.json
+  --out /tmp/gemma4_v2_eval.json
 ```
 
-Training commands on 1x H200:
+For training, use `public.ecr.aws/whitecircle/halo:hopper-1.3.0` with fresh scratch mounted at `/mnt/halo`. The script downloads the two public training files, trains each adapter and merges it into its parent in bfloat16. Stage 2 starts from the merged Stage 1 weights.
 
 ```bash
-python3 scripts/training/sft.py projects/gemma4_swe/configs/stage1_v2_sft_gemma4_26b_a4b.yaml
-python3 scripts/training/distillation/self_distill.py projects/gemma4_swe/configs/stage2_v2_opd_gemma4_26b_a4b.yaml
+bash projects/gemma4_swe/train_v2.sh
 ```
 
 ## Platforms used
 
 - **Modal:** Ran every GPU and CPU workload in `projects/gemma4_swe/modal_app.py`. This included six dataset-building and on-policy harvesting runs, 14 Halo SFT, Reverse-KL OPD and DAPO training and adapter-merge jobs on 1x NVIDIA H200 GPUs (about 15 minutes per SFT run and 4 minutes per OPD run), 22 single-seed and three-seed vLLM evaluations across seven suites on 1x H200, and the live scale-to-zero 256K-context vLLM endpoint. A shared Modal Volume (`veridoc-halo-runs`) stored datasets, merged checkpoints and evaluation JSONs across ephemeral H200 containers.
-- **Hugging Face:** Hosted `google/gemma-4-26B-A4B-it`, the public source datasets (`nvidia/Open-SWE-Traces`, `KodCode/KodCode-V1`, `PrimeIntellect/verifiable-coding-problems`, `bigcode/bigcodebench`, `openai/gsm8k`), the published checkpoint (`YuvrajBiswal/gemma-4-26B-A4B-swe-halo`), the training dataset (`YuvrajBiswal/gemma4-swe-halo-data-v2`), and this public writeup Space.
+- **Modal, PR-review follow-up:** Data synthesis, five training runs, evaluations and `Qwen/Qwen2.5-32B-Instruct` judging, each on 1x H200.
+- **Hugging Face:** Hosted the base model, source datasets, [checkpoint](https://huggingface.co/yuvich/gemma-4-26B-A4B-swe-halo), [training data](https://huggingface.co/datasets/yuvich/gemma4-swe-halo-data-v2) and [writeup](https://huggingface.co/spaces/yuvich/gemma4-26b-swe-halo-writeup) and [agent trajectories](https://huggingface.co/datasets/yuvich/gemma4-swe-halo-trajectories).
 
 ## Third-party materials
 
 - Base model: `google/gemma-4-26B-A4B-it` under the Gemma Terms of Use.
 - Training framework and chat template: White Circle Halo (`scripts/training/sft.py`, `scripts/training/distillation/self_distill.py`, `jinja-templates/gemma4/gemma4-reasoning-effort.jinja`).
 - Source datasets: `nvidia/Open-SWE-Traces` v2.0, `KodCode/KodCode-V1`, `PrimeIntellect/verifiable-coding-problems`, `open-r1/codeforces-cots` in the v1 ablation only, `bigcode/bigcodebench` v0.1.4 and `openai/gsm8k`.
+- PR-review follow-up: `nebius/SWE-rebench-V2-PRs`, `SWE-bench/SWE-smith-trajectories`, `Qodo/PR-Review-Bench` for evaluation and `Qwen/Qwen2.5-32B-Instruct` as judge.
 - Inference server: vLLM with native Gemma-4 tool-call and reasoning parsers.

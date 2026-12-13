@@ -12,11 +12,11 @@
 
 ## What changed and why
 
-Base `google/gemma-4-26B-A4B-it` exhausts its token budget on long reasoning loops before emitting code. I post-trained it with Halo on 1x NVIDIA H200 using two stages in `projects/gemma4_swe/`. Stage 1 runs attention-only LoRA SFT (`r=64, alpha=128`) on 657 thought-calibrated execution-verified traces (`stage1_v2_sft_gemma4_26b_a4b.yaml`). Stage 2 runs Halo privileged Reverse-KL self-distillation (`scripts/training/distillation/self_distill.py`) on 260 strictly disjoint traces (`stage2_v2_opd_gemma4_26b_a4b.yaml`). Leaving all 128 MoE experts and the router frozen prevented routing collapse and removed overthinking truncation while raising coding, long-context tool use, math and instruction following together.
+Base Gemma sometimes ran out of tokens before writing code. I trained attention-only LoRA adapters on concise examples and kept the router and experts frozen. The SFT input had 657 rows. After merging that adapter, I used 260 separate rows for reverse-KL self-distillation. Only the teacher saw the reference solution.
 
 ## Result
 
-Overall 7-suite execution-verified macro pass rate rose from 51.87% to 65.32%, a gain of 13.45 percentage points, while 3-seed evaluation time fell from 53.77 minutes to 18.95 minutes. Both models were measured on 1x H200 with vLLM (`--enable-auto-tool-choice --tool-call-parser gemma4 --reasoning-parser gemma4`, `jinja-templates/gemma4/gemma4-reasoning-effort.jinja`, `max_model_len=32768`), 3 repeats across seeds 42, 100 and 2026 at temperature 0.2 and 190 tasks per seed.
+The grouped score rose from 51.87% to 65.32% across seeds 42, 100 and 2026 on one H200. Each seed covers 190 tasks at temperature 0.2, except first-turn actions at 0.7. Coding and tool/general each contribute half the score. The latter averages first-turn actions, long-context repos and the mean of GSM8K and instruction checks.
 
 | Measured point | Baseline | Halo v2 OPD |
 |---|---:|---:|
@@ -34,13 +34,22 @@ Overall 7-suite execution-verified macro pass rate rose from 51.87% to 65.32%, a
 | Greedy 3-suite SWE/coding macro (temperature 0.0, 1 run) | 28.75% | 54.72% |
 | Greedy 7-suite overall macro (temperature 0.0, 1 run) | 51.80% | 61.67% |
 
+## PR-review follow-up (not the judged model)
+
+After v2, I applied the same recipe to pull-request review in a separate checkpoint, measured in one run and not published. On `Qodo/PR-Review-Bench` (100 PRs, 580 defects), `Qwen/Qwen2.5-32B-Instruct` judge F1 rose from 2.4% for the base model to 26.0%, mostly because the base model ran out of tokens on 95 of 100 PRs. The writeup has the details, and the reports are in `projects/gemma4_swe/results/pr_review_*.json`.
+
+## Links
+
+- X post: https://x.com/yuvicodes/status/2132032999835521440
+- Agent trajectories: https://huggingface.co/datasets/yuvich/gemma4-swe-halo-trajectories
+
 ## How to reproduce
 
 ```bash
-python3 projects/gemma4_swe/run_competition_eval.py --model YuvrajBiswal/gemma-4-26B-A4B-swe-halo --seeds 42,100,2026 --temperature 0.2 --out results_eval.json
+python3 projects/gemma4_swe/run_competition_eval.py --model yuvich/gemma-4-26B-A4B-swe-halo --seeds 42,100,2026 --temperature 0.2 --out /tmp/gemma4_v2_eval.json
 ```
 
-Needs 1x NVIDIA H200 GPU on the public Halo image. Runs in about 19 minutes for the fine-tuned checkpoint and 54 minutes for `google/gemma-4-26B-A4B-it`.
+Use the vLLM image and evaluation libraries in `projects/gemma4_swe/modal_app.py` (`vllm_image`). For the baseline, set `--model google/gemma-4-26B-A4B-it` and use a separate output file. To retrain, run `bash projects/gemma4_swe/train_v2.sh` in `hopper-1.3.0` with fresh scratch mounted at `/mnt/halo`.
 
 ## What it builds on
 
@@ -50,6 +59,7 @@ Needs 1x NVIDIA H200 GPU on the public Halo image. Runs in about 19 minutes for 
 - `PrimeIntellect/verifiable-coding-problems`
 - `bigcode/bigcodebench`
 - `openai/gsm8k`
+- PR-review follow-up only: `nebius/SWE-rebench-V2-PRs`, `SWE-bench/SWE-smith-trajectories`, `Qodo/PR-Review-Bench`, `Qwen/Qwen2.5-32B-Instruct`
 
 ## Limits
 

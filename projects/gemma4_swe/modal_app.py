@@ -122,7 +122,7 @@ def _run_cmd(cmd: list[str], cwd: str = "/workspace") -> None:
         raise RuntimeError(f"Command failed with exit code {proc.returncode}: {' '.join(cmd)}")
 
 
-def _wait_vllm_ready(port: int = 8000, timeout_s: int = 420, proc: subprocess.Popen | None = None) -> None:
+def _wait_vllm_ready(port: int = 8000, timeout_s: int = 600, proc: subprocess.Popen | None = None) -> None:
     url = f"http://127.0.0.1:{port}/health"
     deadline = time.time() + timeout_s
     while time.time() < deadline:
@@ -1255,3 +1255,644 @@ def serve_opencode():
         )
     print("[serve_opencode] starting:", " ".join(cmd), flush=True)
     subprocess.Popen(cmd, cwd="/workspace")
+
+
+@app.function(
+    image=vllm_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=90 * 60,
+)
+def eval_frontier_v7(
+    tag: str,
+    model_path: str = BASE_MODEL,
+    adapter_path: str = "",
+    max_prs: int = 100,
+    temperature: float = 0.0,
+    seed: int = 42,
+    run_qodo: bool = True,
+    run_repos: bool = True,
+) -> dict:
+    """Run Frontier v7 real-world eval: Qodo/PR-Review-Bench (100 PRs, 580 issues) + 10 fresh multi-lang repos."""
+    _ensure_dirs()
+    if "/workspace" not in sys.path:
+        sys.path.insert(0, "/workspace")
+
+    # Use fixed gemma4-opencode-serve.jinja and 65536 context so all 100 Qodo PR diffs fit cleanly!
+    cmd = [
+        "vllm",
+        "serve",
+        model_path,
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8000",
+        "--moe-backend",
+        "triton",
+        "--max-model-len",
+        "65536",
+        "--gpu-memory-utilization",
+        "0.90",
+        "--enable-auto-tool-choice",
+        "--tool-call-parser",
+        "gemma4",
+        "--reasoning-parser",
+        "gemma4",
+        "--chat-template",
+        "/workspace/projects/gemma4_swe/gemma4-opencode-serve.jinja",
+    ]
+    served_model = model_path
+    if adapter_path:
+        cmd.extend(["--enable-lora", "--max-lora-rank", "64", "--lora-modules", f"eval-{tag}={adapter_path}"])
+        served_model = f"eval-{tag}"
+    print("[eval_frontier_v7] launching vLLM:", " ".join(cmd), flush=True)
+    proc = subprocess.Popen(cmd, cwd="/workspace")
+    _wait_vllm_ready(port=8000, proc=proc)
+
+    try:
+        from projects.gemma4_swe.eval_frontier_v7 import (
+            run_fresh_multilang_repos_eval,
+            run_qodo_pr_review_eval,
+        )
+
+        report: dict = {
+            "tag": tag,
+            "model_path": model_path,
+            "adapter_path": adapter_path,
+            "temperature": temperature,
+            "seed": seed,
+        }
+        if run_qodo:
+            cache_path = Path("/mnt/halo/gemma4_swe/eval_cache/qodo_pr_review_bench.json")
+            report["qodo_pr_review"] = run_qodo_pr_review_eval(
+                base_url="http://127.0.0.1:8000/v1",
+                model=served_model,
+                cache_path=cache_path,
+                max_prs=max_prs,
+                workers=24,
+                temperature=temperature,
+                max_tokens=6144,
+                seed=seed,
+            )
+            det = report["qodo_pr_review"]["deterministic"]
+            print(
+                f"[eval_frontier_v7:{tag}] Qodo Det -> F1={det['micro_f1']:.4f} "
+                f"P={det['micro_precision']:.4f} R={det['micro_recall']:.4f} "
+                f"(func_R={det['func_bug_recall']:.4f}, rule_R={det['rule_viol_recall']:.4f}) "
+                f"parse={report['qodo_pr_review']['parse_rate']:.3f} trunc={report['qodo_pr_review']['truncation_rate']:.3f}",
+                flush=True,
+            )
+
+        if run_repos:
+            report["fresh_multilang_repos"] = run_fresh_multilang_repos_eval(
+                base_url="http://127.0.0.1:8000/v1",
+                model=served_model,
+                max_turns=16,
+                workers=4,
+                temperature=temperature,
+                seed=seed,
+            )
+            fr = report["fresh_multilang_repos"]
+            print(
+                f"[eval_frontier_v7:{tag}] Fresh MultiLang Repos -> {fr['solved']}/{fr['total']} "
+                f"({fr['pass_rate']:.1%}), premature_yields={fr['premature_yields']}, "
+                f"by_cat={fr['by_category']}",
+                flush=True,
+            )
+
+        out_dir = Path("/mnt/halo/gemma4_swe/eval_results_v7")
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out_path = out_dir / f"frontier_v7_{tag}.json"
+        out_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        volume.commit()
+
+        summary: dict = {"tag": tag, "out_path": str(out_path)}
+        if run_qodo:
+            summary["qodo_det"] = {
+                k: report["qodo_pr_review"]["deterministic"][k]
+                for k in ("micro_f1", "micro_precision", "micro_recall", "macro_f1", "func_bug_recall", "rule_viol_recall", "tp", "fp", "fn")
+            }
+            summary["qodo_meta"] = {
+                k: report["qodo_pr_review"][k]
+                for k in ("parse_rate", "truncation_rate", "avg_preds_per_pr", "avg_completion_tokens", "elapsed_s")
+            }
+        if run_repos:
+            summary["fresh_repos"] = {
+                k: report["fresh_multilang_repos"][k]
+                for k in ("solved", "total", "pass_rate", "premature_yields", "turn1_fire_rate", "edit_rate", "recovered_after_fail_count", "by_category", "elapsed_s")
+            }
+        return summary
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=15)
+        except Exception:
+            proc.kill()
+
+
+@app.function(
+    image=vllm_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=60 * 60,
+)
+def judge_qodo_v7(
+    tags_csv: str,
+    judge_model: str = "Qwen/Qwen2.5-32B-Instruct",
+) -> dict:
+    """Grade saved frontier_v7_<tag>.json Qodo predictions using an independent frozen LLM judge."""
+    _ensure_dirs()
+    if "/workspace" not in sys.path:
+        sys.path.insert(0, "/workspace")
+
+    cmd = [
+        "vllm",
+        "serve",
+        judge_model,
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8000",
+        "--max-model-len",
+        "32768",
+        "--gpu-memory-utilization",
+        "0.90",
+    ]
+    print("[judge_qodo_v7] launching independent frozen judge:", " ".join(cmd), flush=True)
+    proc = subprocess.Popen(cmd, cwd="/workspace")
+    _wait_vllm_ready(port=8000, proc=proc)
+
+    try:
+        from projects.gemma4_swe.eval_frontier_v7 import judge_qodo_predictions
+
+        cache_path = Path("/mnt/halo/gemma4_swe/eval_cache/qodo_pr_review_bench.json")
+        out_dir = Path("/mnt/halo/gemma4_swe/eval_results_v7")
+        summaries: dict = {}
+        for tag in [t.strip() for t in tags_csv.split(",") if t.strip()]:
+            p = out_dir / f"frontier_v7_{tag}.json"
+            report = json.loads(p.read_text(encoding="utf-8"))
+            report["qodo_pr_review"] = judge_qodo_predictions(
+                report["qodo_pr_review"],
+                cache_path=cache_path,
+                judge_base_url="http://127.0.0.1:8000/v1",
+                judge_model=judge_model,
+                workers=12,
+            )
+            p.write_text(json.dumps(report, indent=2), encoding="utf-8")
+            jg = report["qodo_pr_review"]["llm_judge"]
+            print(
+                f"[judge_qodo_v7:{tag}] {judge_model} -> F1={jg['micro_f1']:.4f} "
+                f"P={jg['micro_precision']:.4f} R={jg['micro_recall']:.4f} "
+                f"(func_R={jg['func_bug_recall']:.4f}, rule_R={jg['rule_viol_recall']:.4f})",
+                flush=True,
+            )
+            summaries[tag] = {
+                k: jg[k]
+                for k in ("micro_f1", "micro_precision", "micro_recall", "macro_f1", "func_bug_recall", "rule_viol_recall", "tp", "fp", "fn")
+            }
+        volume.commit()
+        return {"judge_model": judge_model, "results": summaries}
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=15)
+        except Exception:
+            proc.kill()
+
+
+@app.function(
+    image=cpu_image,
+    cpu=4.0,
+    memory=16384,
+    volumes={"/mnt/halo": volume},
+    timeout=45 * 60,
+)
+def prep_v7_data(
+    out_dir: str = "/mnt/halo/gemma4_swe/data_v7",
+    v2_dir: str = "/mnt/halo/gemma4_swe/data_v2",
+    seed: int = 707,
+    sft_pr_target: int = 1000,
+    opd_pr_target: int = 580,
+    rl_pr_target: int = 240,
+) -> dict:
+    """v7 Step 1 (CPU): Build strictly zero-leakage, repo-disjoint PR + SWE recovery pools."""
+    _ensure_dirs()
+    from projects.gemma4_swe.data_pipeline_v7 import prep_v7_pools
+
+    summary = prep_v7_pools(
+        out_dir=Path(out_dir),
+        v2_dir=Path(v2_dir),
+        template_path=Path(CHAT_TEMPLATE_CONTAINER),
+        seed=seed,
+        sft_pr_target=sft_pr_target,
+        opd_pr_target=opd_pr_target,
+        rl_pr_target=rl_pr_target,
+    )
+    volume.commit()
+    return summary
+
+
+@app.function(
+    image=vllm_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=90 * 60,
+)
+def synth_v7_data(
+    model_path: str = BASE_MODEL,
+    data_v7_dir: str = "/mnt/halo/gemma4_swe/data_v7",
+    workers: int = 32,
+    seed: int = 707,
+) -> dict:
+    """v7 Step 2 (1x H200 vLLM): On-policy privileged synthesis + deterministic F1 gate for SFT & OPD."""
+    _ensure_dirs()
+    if "/workspace" not in sys.path:
+        sys.path.insert(0, "/workspace")
+
+    cmd = [
+        "vllm",
+        "serve",
+        model_path,
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8000",
+        "--moe-backend",
+        "triton",
+        "--max-model-len",
+        "32768",
+        "--gpu-memory-utilization",
+        "0.90",
+        "--enable-auto-tool-choice",
+        "--tool-call-parser",
+        "gemma4",
+        "--reasoning-parser",
+        "gemma4",
+        "--chat-template",
+        "/workspace/jinja-templates/gemma4/gemma4-reasoning-effort.jinja",
+    ]
+    print("[synth_v7_data] launching vLLM:", " ".join(cmd), flush=True)
+    proc = subprocess.Popen(cmd, cwd="/workspace")
+    _wait_vllm_ready(port=8000, proc=proc)
+
+    try:
+        from projects.gemma4_swe.data_pipeline_v7 import synthesize_v7_pr_datasets
+
+        summary = synthesize_v7_pr_datasets(
+            base_url="http://127.0.0.1:8000/v1",
+            model=model_path,
+            data_v7_dir=Path(data_v7_dir),
+            template_path=Path(CHAT_TEMPLATE_CONTAINER),
+            workers=workers,
+            seed=seed,
+        )
+        volume.commit()
+        return summary
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=15)
+        except Exception:
+            proc.kill()
+
+
+@app.function(
+    image=train_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=4 * 3600,
+)
+def train_sft_v7(
+    num_train_epochs: float = 2.0,
+    learning_rate: float = 4.5e-5,
+    max_steps: int = -1,
+) -> None:
+    """Stage 1 v7: Zero-Leakage PR-Review + Multi-Turn SWE Recovery SFT (LoRA r=64) on 1x H200."""
+    _ensure_dirs()
+    cmd = [
+        "python3",
+        "scripts/training/sft.py",
+        "projects/gemma4_swe/configs/stage1_v7_pr_swe_sft.yaml",
+        f"--num_train_epochs={num_train_epochs}",
+        f"--learning_rate={learning_rate}",
+    ]
+    if max_steps > 0:
+        cmd.append(f"--max_steps={max_steps}")
+    _run_cmd(cmd)
+    volume.commit()
+
+
+@app.function(
+    image=train_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=4 * 3600,
+)
+def train_opd_v7(
+    model_path: str = "/mnt/halo/gemma4_swe/checkpoints/stage1-v7-sft-merged",
+    num_train_epochs: float = 1.0,
+    learning_rate: float = 2.5e-5,
+    max_steps: int = -1,
+) -> None:
+    """Stage 2 v7: Privileged Reverse-KL Self-Distillation (Halo SDPG) on Disjoint PR + SWE Repos."""
+    _ensure_dirs()
+    cmd = [
+        "python3",
+        "scripts/training/distillation/self_distill.py",
+        "projects/gemma4_swe/configs/stage2_v7_pr_swe_opd.yaml",
+        f"--model_name_or_path={model_path}",
+        f"--num_train_epochs={num_train_epochs}",
+        f"--learning_rate={learning_rate}",
+    ]
+    if max_steps > 0:
+        cmd.append(f"--max_steps={max_steps}")
+    _run_cmd(cmd)
+    volume.commit()
+
+
+@app.function(
+    image=vllm_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=90 * 60,
+)
+def mine_dapo_v7(
+    model_path: str = "/mnt/halo/gemma4_swe/checkpoints/stage2-v7-opd-merged",
+    rl_pool_path: str = "/mnt/halo/gemma4_swe/data_v7/rl_pr_pool.json",
+    out_dir: str = "/mnt/halo/gemma4_swe/data_v7/dapo",
+    max_prs: int = 240,
+    num_generations: int = 6,
+    workers: int = 16,
+) -> dict:
+    """Stage 3a v7: Mine k=6 on-policy PR-review rollouts + verifiable F1 reward on disjoint PRs."""
+    _ensure_dirs()
+    if "/workspace" not in sys.path:
+        sys.path.insert(0, "/workspace")
+
+    cmd = [
+        "vllm",
+        "serve",
+        model_path,
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8000",
+        "--moe-backend",
+        "triton",
+        "--max-model-len",
+        "32768",
+        "--gpu-memory-utilization",
+        "0.90",
+        "--enable-auto-tool-choice",
+        "--tool-call-parser",
+        "gemma4",
+        "--reasoning-parser",
+        "gemma4",
+        "--chat-template",
+        "/workspace/projects/gemma4_swe/gemma4-opencode-serve.jinja",
+    ]
+    print("[mine_dapo_v7] launching vLLM:", " ".join(cmd), flush=True)
+    proc = subprocess.Popen(cmd, cwd="/workspace")
+    _wait_vllm_ready(port=8000, proc=proc)
+
+    try:
+        from projects.gemma4_swe.dapo_miner_v7 import mine_pr_dapo_v7
+
+        summary = mine_pr_dapo_v7(
+            base_url="http://127.0.0.1:8000/v1",
+            model=model_path,
+            rl_pool_path=Path(rl_pool_path),
+            out_dir=Path(out_dir),
+            max_prs=max_prs,
+            num_generations=num_generations,
+            workers=workers,
+        )
+        volume.commit()
+        return summary
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=15)
+        except Exception:
+            proc.kill()
+
+
+@app.function(
+    image=train_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=3 * 3600,
+)
+def train_dapo_v7(
+    model_path: str = "/mnt/halo/gemma4_swe/checkpoints/stage2-v7-opd-merged",
+    num_train_epochs: float = 2.0,
+    learning_rate: float = 1.5e-5,
+) -> None:
+    """Stage 3b v7: Verifiable F1-Reward PR-Review KL-Free DAPO via Halo offline.py."""
+    _ensure_dirs()
+    _run_cmd(
+        [
+            "python3",
+            "scripts/training/grpo/offline.py",
+            "projects/gemma4_swe/configs/stage3_v7_pr_dapo.yaml",
+            f"--model_name_or_path={model_path}",
+            f"--num_train_epochs={num_train_epochs}",
+            f"--learning_rate={learning_rate}",
+        ]
+    )
+    volume.commit()
+
+
+@app.function(
+    image=cpu_image,
+    cpu=4.0,
+    memory=16384,
+    volumes={"/mnt/halo": volume},
+    timeout=45 * 60,
+)
+def prep_v7b_data(
+    out_dir: str = "/mnt/halo/gemma4_swe/data_v7b",
+    v7_dir: str = "/mnt/halo/gemma4_swe/data_v7",
+    seed: int = 777,
+    sft_target: int = 760,
+    opd_target: int = 420,
+    rl_target: int = 220,
+) -> dict:
+    """v7b Step 1 (CPU): Build zero-leakage dense 4-8 defect multi-file PR pools across 7+ languages."""
+    _ensure_dirs()
+    from projects.gemma4_swe.data_pipeline_v7b import prep_v7b_dense_pools
+
+    summary = prep_v7b_dense_pools(
+        out_dir=Path(out_dir),
+        v7_dir=Path(v7_dir),
+        seed=seed,
+        sft_target=sft_target,
+        opd_target=opd_target,
+        rl_target=rl_target,
+    )
+    volume.commit()
+    return summary
+
+
+@app.function(
+    image=vllm_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=90 * 60,
+)
+def synth_v7b_data(
+    model_path: str = BASE_MODEL,
+    data_v7b_dir: str = "/mnt/halo/gemma4_swe/data_v7b",
+    v7_anchor_dir: str = "/mnt/halo/gemma4_swe/data_v7",
+    workers: int = 32,
+    seed: int = 777,
+) -> dict:
+    """v7b Step 2 (1x H200 vLLM): Synthesize exhaustive file-by-file + rule-by-rule dense PR audits."""
+    _ensure_dirs()
+    if "/workspace" not in sys.path:
+        sys.path.insert(0, "/workspace")
+
+    cmd = [
+        "vllm",
+        "serve",
+        model_path,
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8000",
+        "--moe-backend",
+        "triton",
+        "--max-model-len",
+        "32768",
+        "--gpu-memory-utilization",
+        "0.90",
+        "--enable-auto-tool-choice",
+        "--tool-call-parser",
+        "gemma4",
+        "--reasoning-parser",
+        "gemma4",
+        "--chat-template",
+        "/workspace/jinja-templates/gemma4/gemma4-reasoning-effort.jinja",
+    ]
+    print("[synth_v7b_data] launching vLLM:", " ".join(cmd), flush=True)
+    proc = subprocess.Popen(cmd, cwd="/workspace")
+    _wait_vllm_ready(port=8000, proc=proc)
+
+    try:
+        from projects.gemma4_swe.data_pipeline_v7b import synthesize_v7b_dense_datasets
+
+        summary = synthesize_v7b_dense_datasets(
+            base_url="http://127.0.0.1:8000/v1",
+            model=model_path,
+            data_v7b_dir=Path(data_v7b_dir),
+            v7_anchor_dir=Path(v7_anchor_dir),
+            template_path=Path(CHAT_TEMPLATE_CONTAINER),
+            workers=workers,
+            seed=seed,
+        )
+        volume.commit()
+        return summary
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=15)
+        except Exception:
+            proc.kill()
+
+
+@app.function(
+    image=train_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=4 * 3600,
+)
+def train_sft_v7b(
+    num_train_epochs: float = 2.0,
+    learning_rate: float = 4.5e-5,
+) -> None:
+    """Stage 1 v7b: Dense Multi-File / Multi-Rule PR Audit + Multi-Turn SWE SFT (LoRA r=64)."""
+    _ensure_dirs()
+    _run_cmd(
+        [
+            "python3",
+            "scripts/training/sft.py",
+            "projects/gemma4_swe/configs/stage1_v7b_dense_sft.yaml",
+            f"--num_train_epochs={num_train_epochs}",
+            f"--learning_rate={learning_rate}",
+        ]
+    )
+    volume.commit()
+
+
+@app.function(
+    image=train_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=4 * 3600,
+)
+def train_opd_v7b(
+    model_path: str = "/mnt/halo/gemma4_swe/checkpoints/stage1-v7b-sft-merged",
+    num_train_epochs: float = 1.0,
+    learning_rate: float = 2.5e-5,
+) -> None:
+    """Stage 2 v7b: Privileged Reverse-KL OPD on Dense Disjoint PR + SWE Repos."""
+    _ensure_dirs()
+    _run_cmd(
+        [
+            "python3",
+            "scripts/training/distillation/self_distill.py",
+            "projects/gemma4_swe/configs/stage2_v7b_dense_opd.yaml",
+            f"--model_name_or_path={model_path}",
+            f"--num_train_epochs={num_train_epochs}",
+            f"--learning_rate={learning_rate}",
+        ]
+    )
+    volume.commit()
+
+
+@app.function(
+    image=train_image,
+    gpu="H200",
+    cpu=8.0,
+    memory=65536,
+    volumes={"/mnt/halo": volume},
+    timeout=3 * 3600,
+)
+def train_dapo_v7b(
+    model_path: str = "",
+    num_train_epochs: float = 2.0,
+    learning_rate: float = 1.5e-5,
+) -> None:
+    """Stage 3b v7b: Verifiable F1+Recall Dense PR-Review KL-Free DAPO via Halo offline.py."""
+    _ensure_dirs()
+    _run_cmd(
+        [
+            "python3",
+            "scripts/training/grpo/offline.py",
+            "projects/gemma4_swe/configs/stage3_v7b_dense_dapo.yaml",
+            *([f"--model_name_or_path={model_path}"] if model_path else []),
+            f"--num_train_epochs={num_train_epochs}",
+            f"--learning_rate={learning_rate}",
+        ]
+    )
+    volume.commit()

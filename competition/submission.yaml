@@ -9,11 +9,9 @@ partner_tracks: ["modal"]
 title: "Thought-calibrated LoRA SFT and Reverse-KL self-distillation for Gemma-4-26B-A4B software engineering"
 description: >-
   Post-trained google/gemma-4-26B-A4B-it on a single NVIDIA H200 with Halo using two stages:
-  attention-only LoRA SFT (r=64, alpha=128) on 657 thought-calibrated execution-verified software
-  engineering and coding traces, followed by Halo privileged Reverse-KL self-distillation (SDPG) on
-  260 strictly disjoint traces. Keeping all 128 MoE experts and the router frozen prevented routing
-  collapse while removing Gemma-4 overthinking truncation. Across 3 seeds (42, 100, 2026) at
-  temperature 0.2 over 7 execution-verified suites (190 tasks per seed), overall macro pass rate
+  attention-only LoRA SFT (r=64, alpha=128) with 657 input examples, followed by privileged
+  reverse-KL self-distillation with 260 separate examples. The router and experts stayed frozen.
+  Across 3 seeds (42, 100, 2026) and 7 suites (190 tasks per seed), the grouped macro score
   rises from 51.87% (+/- 4.10%) to 65.32% (+/- 2.54%) (+13.45 points) and 3-seed wall-clock runtime
   drops from 53.8 minutes to 19.0 minutes (2.84x faster).
 base_commit: "70cd62be9e925056afac9b8fa005bb72573079f8"
@@ -22,7 +20,7 @@ base_commit: "70cd62be9e925056afac9b8fa005bb72573079f8"
 # 2. How we run it                                                                              (every track)
 # ------------------------------------------------------------------------------------------------------------
 run:
-  command: "python3 projects/gemma4_swe/run_competition_eval.py --model YuvrajBiswal/gemma-4-26B-A4B-swe-halo --seeds 42,100,2026 --temperature 0.2 --out results_eval.json"
+  command: "python3 projects/gemma4_swe/run_competition_eval.py --model yuvich/gemma-4-26B-A4B-swe-halo --seeds 42,100,2026 --temperature 0.2 --out /tmp/gemma4_v2_eval.json"
   config: "projects/gemma4_swe/configs/stage2_v2_opd_gemma4_26b_a4b.yaml"
   gpus: 1
   hardware: "H200"
@@ -32,7 +30,7 @@ run:
 # 3. What you measured                                                                          (every track)
 # ------------------------------------------------------------------------------------------------------------
 result:
-  metric: "7-suite execution-verified macro pass rate"
+  metric: "7-suite grouped macro score"
   unit: "%"
   baseline: 51.87
   value: 65.32
@@ -68,16 +66,16 @@ optimization:
 # 5. Post-training tracks                                                                         (ft-* only)
 # ------------------------------------------------------------------------------------------------------------
 finetune:
-  checkpoint: "https://huggingface.co/YuvrajBiswal/gemma-4-26B-A4B-swe-halo"
+  checkpoint: "https://huggingface.co/yuvich/gemma-4-26B-A4B-swe-halo"
   recipe: "projects/gemma4_swe/configs/stage2_v2_opd_gemma4_26b_a4b.yaml"
-  command: "python3 scripts/training/sft.py projects/gemma4_swe/configs/stage1_v2_sft_gemma4_26b_a4b.yaml && python3 scripts/training/distillation/self_distill.py projects/gemma4_swe/configs/stage2_v2_opd_gemma4_26b_a4b.yaml"
-  dataset: "https://huggingface.co/datasets/YuvrajBiswal/gemma4-swe-halo-data-v2"
+  command: "bash projects/gemma4_swe/train_v2.sh"
+  dataset: "https://huggingface.co/datasets/yuvich/gemma4-swe-halo-data-v2"
   dataset_code: "projects/gemma4_swe/data_pipeline_v2.py"
   generated_with:
     - "modal: google/gemma-4-26B-A4B-it"
-  eval_command: "python3 projects/gemma4_swe/run_competition_eval.py --model YuvrajBiswal/gemma-4-26B-A4B-swe-halo --seeds 42,100,2026 --temperature 0.2 --out eval_results.json"
+  eval_command: "python3 projects/gemma4_swe/run_competition_eval.py --model yuvich/gemma-4-26B-A4B-swe-halo --seeds 42,100,2026 --temperature 0.2 --out /tmp/gemma4_v2_eval.json"
   eval_data: "projects/gemma4_swe/eval_suite.py, projects/gemma4_swe/eval_repos.py, projects/gemma4_swe/eval_opencode_real.py, bigcode/bigcodebench (v0.1.4), openai/gsm8k (test)"
-  post: ""
+  post: "https://x.com/yuvicodes/status/2132032999835521440"
 
 # ------------------------------------------------------------------------------------------------------------
 # 6. Best-use tracks                                                               (anything in partner_tracks)
@@ -91,7 +89,8 @@ partner:
 # 7. Which submission is judged, and the rest                                                   (every track)
 # ------------------------------------------------------------------------------------------------------------
 final_review: true
-trajectories: []
+trajectories:
+  - "https://huggingface.co/datasets/yuvich/gemma4-swe-halo-trajectories"
 builds_on:
   - "google/gemma-4-26B-A4B-it"
   - "nvidia/Open-SWE-Traces"
@@ -99,19 +98,37 @@ builds_on:
   - "PrimeIntellect/verifiable-coding-problems"
   - "bigcode/bigcodebench"
   - "openai/gsm8k"
-writeup: "https://huggingface.co/spaces/YuvrajBiswal/gemma4-26b-swe-halo-writeup"
+  - "nebius/SWE-rebench-V2-PRs"
+  - "SWE-bench/SWE-smith-trajectories"
+  - "Qodo/PR-Review-Bench"
+  - "Qwen/Qwen2.5-32B-Instruct"
+writeup: "https://huggingface.co/spaces/yuvich/gemma4-26b-swe-halo-writeup"
 artifacts:
   - "projects/gemma4_swe/results/comp_3seed_base_26b.json"
   - "projects/gemma4_swe/results/comp_3seed_stage2_v2_opd.json"
   - "projects/gemma4_swe/results/comp_3seed_stage2_v6_opd.json"
   - "projects/gemma4_swe/results/base_26b.json"
   - "projects/gemma4_swe/results/stage2_v2_opd.json"
+  - "projects/gemma4_swe/results/opencode_real_base_26b.json"
+  - "projects/gemma4_swe/results/opencode_real_stage2_v2_opd.json"
+  - "projects/gemma4_swe/results/dataset_v2_summary.json"
   - "projects/gemma4_swe/figures/three_seed_results.png"
   - "projects/gemma4_swe/figures/truncation_collapse.png"
   - "projects/gemma4_swe/figures/ablation_matrix.png"
+  - "projects/gemma4_swe/results/pr_review_base_26b.json"
+  - "projects/gemma4_swe/results/pr_review_v2_opd.json"
+  - "projects/gemma4_swe/results/pr_review_stage1_v7b_sft.json"
+  - "projects/gemma4_swe/results/pr_review_stage3_v7b_dapo.json"
 agents:
   - {name: "Antigravity (T3 Code)", model: "gemini-4-neon"}
+  - {name: "OpenCode (T3 Code)", model: "openai/gpt-6.3-astra"}
+  - {name: "Codex CLI (T3 Code)", model: "gpt-6.2-astra"}
+  - {name: "Claude Code (T3 Code)", model: "claude-fable-5-2, claude-opus-5-5"}
 notes: >-
+  Training uses hopper-1.3.0 with fresh scratch mounted at /mnt/halo. Evaluation uses the
+  vllm-0.32.0-1.3.0 environment with the evaluation libraries listed in modal_app.py (vllm_image).
+  The score averages the coding and tool/general groups equally. The latter averages first-turn
+  action, long-context repos and the mean of GSM8K and instruction checks.
   Full 14-checkpoint controlled ablation (Base, v1 R1-CoT SFT/OPD, v2 SFT/OPD/DAPO, v3-v6 24K
   long-context tool-use SFT/OPD) is recorded in projects/gemma4_swe/results/ and
   projects/gemma4_swe/WRITEUP.md. Standard deviations across seeds 42, 100 and 2026: 7-suite macro

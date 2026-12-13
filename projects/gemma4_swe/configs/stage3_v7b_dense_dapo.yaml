@@ -1,0 +1,60 @@
+# Stage 3 v7b: Verifiable F1+Recall Dense PR-Review KL-Free DAPO RL (Halo Offline GRPO)
+model_name_or_path: /mnt/halo/gemma4_swe/checkpoints/stage1-v7b-sft-merged
+chat_template: jinja-templates/gemma4/gemma4-reasoning-effort.jinja
+force_chat_template: true
+attn_implementation: sdpa
+moe_balancing: none
+
+expert_parallel_size: 1
+
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_dropout: 0.0
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+
+dataset: /mnt/halo/gemma4_swe/data_v7b/dapo/train.parquet
+reasoning_effort_field: null
+test_size: 0.08
+
+loss_type: dapo
+kl_beta: 0.0
+advantage_method: quantile_norm
+drop_degenerate_groups: true
+best_completion_emphasis: auto
+min_log_prob: -3.0
+policy_gradient_formulation: prob_weighted
+use_chunked_grpo_logprobs: true
+
+max_prompt_length: 10240
+max_completion_length: 3584
+pad_token: <pad>
+
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+learning_rate: 1.5e-5
+lr_scheduler_type: cosine
+warmup_steps: 4
+num_train_epochs: 2
+weight_decay: 0.01
+max_grad_norm: 1.0
+bf16: true
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+
+output_dir: /mnt/halo/gemma4_swe/checkpoints/stage3-v7b-dapo
+eval_strategy: steps
+eval_steps: 34
+generate_eval_examples: false
+save_strategy: steps
+save_steps: 67
+save_total_limit: 4
+save_only_model: true
+logging_steps: 1
+report_to: none
