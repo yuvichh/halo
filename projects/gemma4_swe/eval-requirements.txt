@@ -1,0 +1,14 @@
+beautifulsoup4==4.15.0
+cryptography==50.0.2
+datasets==5.2.0
+Faker==40.69.0
+lxml==6.2.1
+matplotlib==3.11.2
+pandas==3.1.2
+pyarrow==26.0.1
+pytest==9.1.1
+pytz==2026.6
+scikit-learn==1.9.1
+scipy==1.18.1
+soupsieve==4.1.4
+sympy==1.14.0

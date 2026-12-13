@@ -107,6 +107,8 @@ artifacts:
   - "projects/gemma4_swe/results/comp_3seed_base_26b.json"
   - "projects/gemma4_swe/results/comp_3seed_stage2_v2_opd.json"
   - "projects/gemma4_swe/results/comp_3seed_stage2_v6_opd.json"
+  - "projects/gemma4_swe/results/comp_3seed_repro_clean_hf_s42.json"
+  - "projects/gemma4_swe/results/comp_3seed_repro_clean_hf_s100_2026.json"
   - "projects/gemma4_swe/results/base_26b.json"
   - "projects/gemma4_swe/results/stage2_v2_opd.json"
   - "projects/gemma4_swe/results/opencode_real_base_26b.json"
@@ -135,6 +137,10 @@ notes: >-
   51.87% +/- 4.10% (base) vs 65.32% +/- 2.54% (v2 OPD); 3-suite SWE macro 36.48% +/- 1.26% vs
   47.13% +/- 1.03%. Live 256K vLLM endpoint serves stage2-v2-opd-merged with streaming-safe native
   tool calling.
+  A clean-checkout rerun on Dec 13 of the published Hugging Face checkpoint (byte-identical weights)
+  scored 62.41% +/- 2.21% overall and 48.43% +/- 3.57% on coding over the same seeds. Easiest rerun:
+  modal run projects/gemma4_swe/modal_app.py::eval_comp_3seed --tag v2 --model-path
+  yuvich/gemma-4-26B-A4B-swe-halo, or bash projects/gemma4_swe/reproduce_eval.sh on an H200 with Docker.
 limitations: >-
   At temperature 0.2 across 3 seeds, Live multi-file coding repos (12 repos) averaged 36.11% (+/- 4.82%)
   vs 38.89% (+/- 4.82%) for Base 26B (-2.78 points), even though greedy decoding was higher

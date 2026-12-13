@@ -87,10 +87,30 @@ Running `projects/gemma4_swe/run_competition_eval.py` across seeds 42, 100 and 2
 | IFEval instruction checks (20) | 50.00% ± 0.00% | 71.67% ± 2.89% | 61.67% ± 2.89% | +21.67 pts |
 | Wall-clock time for 3 seeds | 53.8 min | 19.0 min | 21.3 min | 2.84x faster |
 
+### Clean-checkout rerun
+
+On Dec 13, I cloned the public fork's `work` branch and ran the same command against the published Hugging Face checkpoint, on one Modal H200. Its 11 weight files are byte-identical to the checkpoint scored above, and the eval code had not changed. The overall score came out 2.9 points lower, about one standard deviation, and most of the gap is in the 6-task long-context repo suite.
+
+| Suite (tasks per seed) | Base 26B | v2 OPD, published run | v2 OPD, clean rerun |
+|---|---:|---:|---:|
+| 7-suite overall macro (190) | 51.87% | 65.32% | 62.41% ± 2.21% |
+| 3-suite SWE/coding macro (104) | 36.48% | 47.13% | 48.43% ± 3.57% |
+| Hard OOD engineering probes (12) | 30.55% | 61.11% | 72.22% |
+| Live multi-file coding repos (12) | 38.89% | 36.11% | 30.56% |
+| BigCodeBench v0.1.4 (80) | 40.00% | 44.17% | 42.50% |
+| 4-suite long-context tool and general macro (86) | 67.27% | 83.52% | 76.39% |
+| Long-context 18K Turn-1 tool action (20) | 100.00% | 100.00% | 100.00% |
+| Long-context 20K live coding repos (6) | 55.55% | 72.22% | 50.00% |
+| GSM8K test math (40) | 42.50% | 85.00% | 85.00% |
+| IFEval instruction checks (20) | 50.00% | 71.67% | 73.33% |
+
+Every rerun seed (59.87%, 63.89%, 63.48%) still beats every base seed, the best of which is 56.25%. One task moves the long-context repo suite by 16.7 points and the live repo suite by 8.3. The reports are `projects/gemma4_swe/results/comp_3seed_repro_clean_hf_s42.json` and `comp_3seed_repro_clean_hf_s100_2026.json`.
+
 ## Limitations and regressions
 
 - At temperature 0.2 across 3 seeds, live multi-file coding repos (12 repos) averaged 36.11% ± 4.82% vs 38.89% ± 4.82% for Base 26B (-2.78 points), even though greedy decoding was higher (41.67% vs 33.33%).
 - Under greedy decoding, long-context Suite B (`longctx_live_repos`, 6 repos) dropped from 5 of 6 on Base 26B to 2 of 6 on `v2 OPD` and 3 of 6 on `v6 OPD` (while at temperature 0.2 across 3 seeds `v2 OPD` outperformed Base 26B at 72.22% vs 55.55%). Turn-by-turn traces showed that the long-context harness told the agent `Working directory: /workspace/project` and stripped `/workspace/project/` in `read`, `edit` and `write`, whereas `bash` did not rewrite `/workspace/project` to the temporary workspace path. Fine-tuned checkpoints followed the `<env>` directive and lost turns hitting `No such file or directory` inside `bash`. I kept the harness unchanged so all 14 checkpoints remained comparable.
+- In the clean-checkout rerun, long-context repos scored 50.00% on every seed, below the base model's 55.55%, and live multi-file repos fell to 30.56%.
 - Stage 3 offline DAPO (`stage3-v2-dapo`) reduced performance across all three coding suites compared with Stage 2 OPD, dropping from 54.7% to 38.8%.
 - All training and evaluation ran on a single NVIDIA H200 GPU with LoRA on attention projections only; full-parameter fine-tuning and multi-node expert parallelism were not tested.
 - BigCodeBench evaluation covers the first 80 v0.1.4 Instruct tasks whose Python libraries are installed in the evaluation container, rather than all 1,140 tasks.
@@ -115,19 +135,28 @@ Offline DAPO on top of the PR-review SFT left the judge F1 at 26.1% and solved o
 
 ## How to reproduce
 
-Run each evaluation from the `work` checkout on one H200. I used `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0` with the libraries listed under `vllm_image` in `projects/gemma4_swe/modal_app.py`. These libraries determine which BigCodeBench tasks run. The task IDs are in `projects/gemma4_swe/results/base_26b.json` under `bigcodebench.items`.
+Run every command from the root of the `work` checkout. Scores move between runs at temperature 0.2. Over three seeds, expect the fine-tuned model to land between about 62% and 65% overall and the base model near 52%.
 
-The overall score averages the coding and tool/general groups equally. The tool/general group averages first-turn actions, long-context repos and the mean of GSM8K and instruction checks. First-turn actions use temperature 0.7 regardless of `--temperature`.
+### Evaluate on Modal
+
+Every number above was measured this way, and the clean rerun used exactly this command. It needs a Modal account and `pip install modal`, and no Hugging Face token. It builds the vLLM image with the pinned libraries in `projects/gemma4_swe/eval-requirements.txt`, creates a Modal Volume named `veridoc-halo-runs` for caches and reports, and prints the summary at the end. Three seeds take about 20 minutes for the fine-tuned model and about 55 for the base model, plus the first download.
 
 ```bash
-python3 projects/gemma4_swe/run_competition_eval.py \
-  --model google/gemma-4-26B-A4B-it \
-  --seeds 42,100,2026 \
-  --temperature 0.2 \
-  --out /tmp/gemma4_base_eval.json
+pip install modal && modal setup
+modal run projects/gemma4_swe/modal_app.py::eval_comp_3seed --tag v2 --model-path yuvich/gemma-4-26B-A4B-swe-halo
+modal run projects/gemma4_swe/modal_app.py::eval_comp_3seed --tag base --model-path google/gemma-4-26B-A4B-it
 ```
 
-Evaluate the published checkpoint under identical settings:
+### Evaluate on your own H200
+
+`projects/gemma4_swe/reproduce_eval.sh` runs the same evaluation with Docker in `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0`, after installing the same pinned libraries. Set `HF_CACHE` to a host directory with about 60 GB free.
+
+```bash
+bash projects/gemma4_swe/reproduce_eval.sh
+bash projects/gemma4_swe/reproduce_eval.sh google/gemma-4-26B-A4B-it
+```
+
+In a container that already has the libraries, the underlying command is:
 
 ```bash
 python3 projects/gemma4_swe/run_competition_eval.py \
@@ -137,7 +166,11 @@ python3 projects/gemma4_swe/run_competition_eval.py \
   --out /tmp/gemma4_v2_eval.json
 ```
 
-For training, use `public.ecr.aws/whitecircle/halo:hopper-1.3.0` with fresh scratch mounted at `/mnt/halo`. The script downloads the two public training files, trains each adapter and merges it into its parent in bfloat16. Stage 2 starts from the merged Stage 1 weights.
+The installed libraries decide which BigCodeBench tasks run. The task IDs are in `projects/gemma4_swe/results/base_26b.json` under `bigcodebench.items`. The overall score averages the coding and tool/general groups equally. The tool/general group averages first-turn actions, long-context repos and the mean of GSM8K and instruction checks. First-turn actions use temperature 0.7 regardless of `--temperature`.
+
+### Retrain
+
+Use `public.ecr.aws/whitecircle/halo:hopper-1.3.0` with fresh scratch mounted at `/mnt/halo`. The script downloads the two public training files, trains each adapter and merges it into its parent in bfloat16. Stage 2 starts from the merged Stage 1 weights.
 
 ```bash
 bash projects/gemma4_swe/train_v2.sh

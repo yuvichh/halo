@@ -34,6 +34,8 @@ The grouped score rose from 51.87% to 65.32% across seeds 42, 100 and 2026 on on
 | Greedy 3-suite SWE/coding macro (temperature 0.0, 1 run) | 28.75% | 54.72% |
 | Greedy 7-suite overall macro (temperature 0.0, 1 run) | 51.80% | 61.67% |
 
+A clean-checkout rerun on Dec 13 scored the published Hugging Face checkpoint at 62.41% ± 2.21% overall and 48.43% ± 3.57% on coding over the same three seeds. Its weights are byte-identical to the checkpoint above. Most of the 2.9-point overall gap is the 6-task long-context repo suite, at 3 of 6 on every rerun seed. Every rerun seed (59.87%, 63.89%, 63.48%) still beats every base seed. The writeup has the full table, and the reports are `projects/gemma4_swe/results/comp_3seed_repro_clean_hf_*.json`.
+
 ## PR-review follow-up (not the judged model)
 
 After v2, I applied the same recipe to pull-request review in a separate checkpoint, measured in one run and not published. On `Qodo/PR-Review-Bench` (100 PRs, 580 defects), `Qwen/Qwen2.5-32B-Instruct` judge F1 rose from 2.4% for the base model to 26.0%, mostly because the base model ran out of tokens on 95 of 100 PRs. The writeup has the details, and the reports are in `projects/gemma4_swe/results/pr_review_*.json`.
@@ -45,11 +47,21 @@ After v2, I applied the same recipe to pull-request review in a separate checkpo
 
 ## How to reproduce
 
+Run from the root of the `work` checkout. On Modal, with no Hugging Face token needed, this is the exact command behind every number above:
+
 ```bash
-python3 projects/gemma4_swe/run_competition_eval.py --model yuvich/gemma-4-26B-A4B-swe-halo --seeds 42,100,2026 --temperature 0.2 --out /tmp/gemma4_v2_eval.json
+modal run projects/gemma4_swe/modal_app.py::eval_comp_3seed --tag v2 --model-path yuvich/gemma-4-26B-A4B-swe-halo
+modal run projects/gemma4_swe/modal_app.py::eval_comp_3seed --tag base --model-path google/gemma-4-26B-A4B-it
 ```
 
-Use the vLLM image and evaluation libraries in `projects/gemma4_swe/modal_app.py` (`vllm_image`). For the baseline, set `--model google/gemma-4-26B-A4B-it` and use a separate output file. To retrain, run `bash projects/gemma4_swe/train_v2.sh` in `hopper-1.3.0` with fresh scratch mounted at `/mnt/halo`.
+On your own H200 with Docker, `reproduce_eval.sh` runs the same evaluation in `halo:vllm-0.32.0-1.3.0` with the pinned libraries in `projects/gemma4_swe/eval-requirements.txt`:
+
+```bash
+bash projects/gemma4_swe/reproduce_eval.sh
+bash projects/gemma4_swe/reproduce_eval.sh google/gemma-4-26B-A4B-it
+```
+
+Both run `python3 projects/gemma4_swe/run_competition_eval.py --model <model> --seeds 42,100,2026 --temperature 0.2 --out <json>`. Expect the fine-tuned model between about 62% and 65% overall and the base model near 52%. To retrain, run `bash projects/gemma4_swe/train_v2.sh` in `hopper-1.3.0` with fresh scratch mounted at `/mnt/halo`.
 
 ## What it builds on
 
@@ -64,6 +76,7 @@ Use the vLLM image and evaluation libraries in `projects/gemma4_swe/modal_app.py
 ## Limits
 
 - Live multi-file coding repos averaged 36.11% vs 38.89% for base at temperature 0.2 across 3 seeds, even though greedy decoding was higher at 41.67% vs 33.33%.
+- In the clean-checkout rerun, long-context repos scored 50.00% on every seed, below the base model's 55.55%, and live multi-file repos fell to 30.56%.
 - Stage 3 offline DAPO lowered greedy 3-suite coding from 54.72% to 38.8% and was discarded.
 - Single-H200 attention-only LoRA (`r=64`) only; full-parameter fine-tuning and multi-node expert parallelism were not tested.
 - BigCodeBench evaluates the first 80 v0.1.4 Instruct tasks whose Python libraries are installed in the container.

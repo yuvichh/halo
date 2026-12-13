@@ -90,10 +90,9 @@ vllm_image = (
     .cmd([])
     .run_commands(
         "ln -sf $(which python3) /usr/local/bin/python && "
-        f"python3 -m pip install --no-cache-dir 'modal=={modal.__version__}' "
-        "datasets pytest pyarrow pandas scipy scikit-learn matplotlib beautifulsoup4 "
-        "sympy cryptography pytz lxml faker"
+        f"python3 -m pip install --no-cache-dir 'modal=={modal.__version__}'"
     )
+    .pip_install_from_requirements(str(_HERE.parent / "eval-requirements.txt"))
     .env(VLLM_ENV)
     .add_local_dir(str(REPO_ROOT / "jinja-templates"), "/workspace/jinja-templates")
     .add_local_dir(str(REPO_ROOT / "projects" / "gemma4_swe"), "/workspace/projects/gemma4_swe")
